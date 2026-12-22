@@ -1,0 +1,86 @@
+// Track maths. The course runs over separate buildings: whole roofs are drivable, joined by jumps and plank bridges.
+const CLOUD = 11;
+const Track = (() => {
+  // Buildings in race order. box: x0 x1 z0 z1, or round: x z radius. fence: which sides have a wall (n = +z, s = -z, e = +x, w = -x).
+  const roofs = [
+    { box: [-16, 16, -45, 50], h: 29.5, next: 'gap', fence: 'ew', st: 'brick', theme: 'tar' },
+    { box: [-22, 16, 61, 116], h: 28.5, next: 'bridge', fence: 'w', st: 'cream', theme: 'tile' },
+    { box: [-24, 42, 140, 202], h: 32, next: 'gap', fence: 'nw', st: 'loft', theme: 'garden' },
+    { box: [53, 110, 146, 204], h: 31, next: 'gap', fence: 'n', st: 'fins', theme: 'heli' },
+    { round: [156, 178, 34], h: 30, next: 'bridge', fence: 'ne', st: 'glass', theme: 'rings' },
+    { box: [126, 168, 61, 114], h: 33, next: 'gap', fence: 'e', st: 'teal', theme: 'mall' },
+    { box: [126, 194, -2, 50], h: 31, next: 'gap', fence: 'sw', st: 'sand', theme: 'court' },
+    { box: [205, 262, -22, 46], cut: 8, h: 29, next: 'bridge', fence: 'ne', st: 'pink', theme: 'pool' },
+    { box: [218, 258, -92, -43], h: 33, next: 'gap', fence: 'e', st: 'jade', theme: 'deck' },
+    { box: [194, 256, -164, -103], h: 30.5, next: 'gap', fence: 'es', st: 'dark', theme: 'solar' },
+    { box: [130, 183, -164, -116], h: 29, next: 'bridge', fence: 's', st: 'umber', theme: 'parking' },
+    { box: [62, 109, -162, -114], h: 32, next: 'gap', fence: 'n', st: 'cream', theme: 'tile' },
+    { box: [-24, 51, -166, -104], cut: 12, h: 30, next: 'bridge', fence: 'sw', st: 'brick', theme: 'garden' },
+    { box: [-16, 18, -87, -56], h: 29.5, next: 'gap', fence: 'e', st: 'fins', theme: 'tar' }];
+  for (const r of roofs) {
+    if (r.round) { const [x, z, q] = r.round; r.poly = Array.from({ length: 36 }, (_, i) => [x + Math.cos(i / 36 * 6.28319) * q, z + Math.sin(i / 36 * 6.28319) * q]); r.x = x; r.z = z; r.bb = [x - q, x + q, z - q, z + q]; }
+    else { const [a, b, c, d] = r.box, k = r.cut || 0; r.poly = k ? [[a + k, c], [b - k, c], [b, c + k], [b, d - k], [b - k, d], [a + k, d], [a, d - k], [a, c + k]] : [[a, c], [b, c], [b, d], [a, d]]; r.x = (a + b) / 2; r.z = (c + d) / 2; r.bb = r.box; }
+  }
+  function edge(r, x, z) {                                // distance inside the roof edge; negative is outside
+    if (r.round) return r.round[2] - Math.hypot(x - r.x, z - r.z);
+    const [a, b, c, d] = r.box; let e = Math.min(x - a, b - x, z - c, d - z); if (r.cut) e = Math.min(e, ((b - a) / 2 + (d - c) / 2 - r.cut - Math.abs(x - r.x) - Math.abs(z - r.z)) / 1.4142); return e;
+  }
+  const roofAt = (x, z) => { for (let i = 0; i < roofs.length; i++) if (edge(roofs[i], x, z) >= 0) return i; return -1; };
+
+  // Racing line: straight runs with rounded corners [x, z, radius]
+  const W = [[0, 0, 0], [0, 178, 22], [156, 178, 18], [156, 12, 18], [242, 12, 22], [242, -140, 22], [0, -140, 20]];
+  const raw = [], corners = []; let last = [0, 0];
+  const line = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(d * 2)); for (let i = 0; i < n; i++) raw.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]); };
+  for (let i = 1; i < W.length; i++) {
+    const p = W[i], a = W[i - 1], b = W[(i + 1) % W.length], u = [p[0] - a[0], p[1] - a[1]], v = [b[0] - p[0], b[1] - p[1]], lu = Math.hypot(...u), lv = Math.hypot(...v); u[0] /= lu; u[1] /= lu; v[0] /= lv; v[1] /= lv;
+    const cr = u[0] * v[1] - u[1] * v[0], th = Math.atan2(Math.abs(cr), u[0] * v[0] + u[1] * v[1]), t = p[2] * Math.tan(th / 2), sg = Math.sign(cr), s0 = [p[0] - u[0] * t, p[1] - u[1] * t]; line(last, s0);
+    const cx = s0[0] - u[1] * sg * p[2], cz = s0[1] + u[0] * sg * p[2], a0 = Math.atan2(s0[1] - cz, s0[0] - cx), n = Math.max(2, Math.round(th * p[2] * 2)); for (let j = 0; j < n; j++) { const q = a0 + sg * th * j / n; raw.push([cx + Math.cos(q) * p[2], cz + Math.sin(q) * p[2]]); }
+    last = [p[0] + v[0] * t, p[1] + v[1] * t]; if (th > 1) corners.push({ x: p[0], z: p[1], dx: u[0], dz: u[1], left: cr < 0 });
+  }
+  line(last, [0, 0]);
+  const cum = [0]; for (let i = 1; i <= raw.length; i++) { const a = raw[i - 1], b = raw[i % raw.length]; cum.push(cum[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const L = cum[raw.length], N = Math.round(L), P = []; let ci = 0;
+  for (let i = 0; i < N; i++) { const s = i / N * L; while (cum[ci + 1] <= s) ci++; const a = raw[ci], b = raw[(ci + 1) % raw.length], k = (s - cum[ci]) / (cum[ci + 1] - cum[ci]); P.push({ x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k }); }
+  P.forEach((p, i) => { const a = P[(i + N - 1) % N], b = P[(i + 1) % N], h = Math.hypot(b.x - a.x, b.z - a.z); p.tx = (b.x - a.x) / h; p.tz = (b.z - a.z) / h; });
+  const wrap = s => ((s % L) + L) % L, delta = (a, b) => { let d = wrap(a - b); return d > L / 2 ? d - L : d; };
+  const mid = s => { s = wrap(s); const f = s / L * N, i = Math.floor(f) % N, k = f - Math.floor(f), a = P[i], b = P[(i + 1) % N]; return [a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k]; };
+
+  // Work out where the line enters and leaves each roof
+  const S = []; { let cur = null, start = 0; while (roofAt(...mid(start)) === 0) start -= .05; start += .05; let s = start;
+    for (; s < start + L; s += .05) { const r = roofAt(...mid(s)); if (!cur || r !== cur.r) { if (cur) cur.b = s; cur = { r, a: s }; S.push(cur); } } cur.b = start + L; }
+  S.forEach((q, i) => { const pr = S[(i + S.length - 1) % S.length], nx = S[(i + 1) % S.length]; if (q.r >= 0) { q.type = 'roof'; q.y0 = q.y1 = roofs[q.r].h; } else { q.type = roofs[pr.r].next; q.y0 = roofs[pr.r].h; q.y1 = roofs[nx.r].h; } q.hw = q.type === 'bridge' ? 6.4 : q.type === 'roof' ? 9 : 0; });
+  const gaps = S.filter(q => q.type === 'gap'), bridges = S.filter(q => q.type === 'bridge');
+  const secAt = s => { s = wrap(s); for (const q of S) if ((s >= q.a && s < q.b) || (s - L >= q.a && s - L < q.b)) return q; return S[0]; };
+  const local = (q, s) => { s = wrap(s); return s >= q.a && s <= q.b ? s : s - L; };
+  const RAMP = 9, RISE = 1.8, RW = 9.5;                      // launch ramps: length, height, half width
+  const ramp = s => { for (const g of gaps) { const d = delta(g.a, s); if (d >= -.01 && d < RAMP) { const q = 1 - d / RAMP; return RISE * q * q * (1.6 - .6 * q); } } return 0; };
+  function at(s) {
+    s = wrap(s); const f = s / L * N, i = Math.floor(f) % N, k = f - Math.floor(f), a = P[i], b = P[(i + 1) % N], q = secAt(s), y = q.y0 + (q.y1 - q.y0) * (local(q, s) - q.a) / (q.b - q.a) + ramp(s);
+    const tx = a.tx + (b.tx - a.tx) * k, tz = a.tz + (b.tz - a.tz) * k, h = Math.hypot(tx, tz); return { x: a.x + (b.x - a.x) * k, y, z: a.z + (b.z - a.z) * k, tx: tx / h, tz: tz / h, rx: -tz / h, rz: tx / h };
+  }
+  const floor = s => { const q = secAt(s); return Math.min(q.y0, q.y1); };
+  function pos(s, lat) { const p = at(s); return { x: p.x + p.rx * lat, y: p.y, z: p.z + p.rz * lat, yaw: Math.atan2(p.tx, p.tz) }; }
+  function nearest(x, z) {
+    let bi = 0, bd = 1e9; for (let i = 0; i < N; i += 5) { const p = P[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; bi = i; } }
+    const c = bi; for (let j = -5; j <= 5; j++) { const i = (c + j + N) % N, p = P[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; bi = i; } }
+    const p = P[bi], dx = x - p.x, dz = z - p.z; return { s: wrap(bi * L / N + dx * p.tx + dz * p.tz), lat: dx * -p.tz + dz * p.tx };
+  }
+  const sOf = (x, z) => nearest(x, z).s;
+  // Crane beam: leaves the helipad roof and skips the round tower.
+  const A = { x: 84, y: 31, z: 148 }, B = { x: 128.5, y: 33, z: 96 }, crane = { A, B, hw: 2.7, len: Math.hypot(B.x - A.x, B.z - A.z) }; crane.dx = (B.x - A.x) / crane.len; crane.dz = (B.z - A.z) / crane.len;
+  // Skylight in the teal building: 2 x 3 glass panes
+  const glass = { a: sOf(156, 100), len: 5, hw: 5, rows: 3, cols: 2, hole: [151, 161, 85, 100], crack: new Array(6).fill(0), until: new Array(6).fill(0) }; glass.b = glass.a + glass.len * glass.rows;
+  const pane = (s, lat) => s < glass.a || s >= glass.b || Math.abs(lat) >= glass.hw ? -1 : Math.floor((s - glass.a) / glass.len) * 2 + (lat > 0 ? 1 : 0);
+  function ground(x, z) {
+    const n = nearest(x, z), sec = secAt(n.s), o = { on: false, y: 0, s: n.s, lat: n.lat, sec, crane: false, pane: -1, edge: 0 }, r = roofAt(x, z);
+    if (r >= 0) { o.pane = r === 5 ? pane(n.s, n.lat) : -1; if (o.pane >= 0 && glass.crack[o.pane] >= 3) return o; o.on = true; o.edge = edge(roofs[r], x, z); o.y = roofs[r].h + ramp(n.s) * Math.max(0, Math.min(1, (RW - Math.abs(n.lat)) / 1.6)); return o; }
+    if (sec.type === 'bridge' && Math.abs(n.lat) <= sec.hw) { o.on = true; o.edge = sec.hw - Math.abs(n.lat); o.y = at(n.s).y; return o; }
+    const dx = x - A.x, dz = z - A.z, al = dx * crane.dx + dz * crane.dz, la = dx * -crane.dz + dz * crane.dx;
+    if (al > 0 && al < crane.len && Math.abs(la) < crane.hw) { o.on = o.crane = true; o.y = A.y + (B.y - A.y) * al / crane.len; }
+    return o;
+  }
+  const safe = s => { for (const g of gaps) { const d = delta(g.a, s); if (d > g.a - g.b && d < 30) { const q = S[(S.indexOf(g) + S.length - 1) % S.length]; return wrap(g.a - Math.min(30, g.a - q.a - 4)); } } return wrap(s); };   // run-up before a jump
+  const boxes = []; [[0, 24], [0, 90], [76, 178], [176, 12], [242, -64], [152, -140], [22, -140]].forEach(([x, z]) => { const s = sOf(x, z); for (let j = 0; j < 4; j++) boxes.push({ s, lat: (j - 1.5) * 4.2, until: 0 }); });
+  const pads = gaps.map(g => ({ s: g.a - 14, lat: 0 }));
+  return { ramp, roofs, edge, roofAt, corners, solids: [], L, N, P, S, gaps, bridges, RAMP, RW, wrap, delta, secAt, at, floor, pos, nearest, ground, safe, crane, glass, boxes, pads, sOf };
+})();

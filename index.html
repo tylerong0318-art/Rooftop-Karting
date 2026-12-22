@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rooftop Karting</title>
+<meta name="claude:search" content="Rooftop Karting is a 3D go-kart racing game set on city rooftops above the clouds at sunset. Six karts race three laps, jump gaps between buildings, drift, and use items such as a leaf blower, grappling hook and pigeon swarm. Falling off drops you into the clouds and a drone brings you back. A kart racer in a browser, similar in style to arcade kart games.">
+<meta name="theme-color" content="#f6a87c">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito+Sans:wght@600;800&display=swap">
+<style>
+:root{--ink:#33283b;--cream:#fff1d0;--coral:#ff5a3c;--sun:#ffc93c;--pad:max(16px,env(safe-area-inset-left));color-scheme:light}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}[hidden]{display:none!important}
+body{margin:0;overflow:hidden;background:#f6a87c;color:var(--cream);font:600 16px/1.45 "Nunito Sans",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+h1,h2,button,.d{font-family:"Lilita One",Impact,sans-serif;font-weight:400}h1,h2,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{min-height:48px;border:0;border-radius:10px;padding:8px 20px;font-size:20px;color:var(--ink);background:var(--cream);box-shadow:0 5px 0 #0004;cursor:pointer}button:hover{filter:brightness(1.06)}button:active{transform:translateY(3px);box-shadow:0 2px 0 #0004}
+button.hot{background:var(--coral);color:#fff}button.sun{background:var(--sun)}button.bare{background:none;box-shadow:none;color:var(--cream);font-size:17px;padding:8px 12px}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}input{min-height:48px;border:0;border-radius:10px;padding:8px 14px;font:800 17px "Nunito Sans",sans-serif;color:var(--ink);background:var(--cream);width:100%;user-select:text;-webkit-user-select:text}
+.scr{position:fixed;inset:0;overflow:auto;padding:max(20px,env(safe-area-inset-top)) var(--pad) max(20px,env(safe-area-inset-bottom))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body data-s="menu">
+<canvas id="view" aria-label="Rooftop race track"></canvas>
+<div id="load" class="d" style="position:fixed;inset:0;display:grid;place-items:center;font-size:32px;background:#f6a87c;color:#33283b;text-align:center"><span>Building the city</span></div>
+
+<style>
+#menu{display:grid;align-content:safe end;justify-items:start;gap:16px;background:linear-gradient(90deg,#33283be0,#33283b99 38%,#33283b00 68%)}
+#menu h1{font-size:clamp(58px,10vw,124px);line-height:.84;color:var(--cream);text-shadow:0 7px 0 var(--coral),0 12px 0 #33283b66}
+#menu .p{width:min(430px,100%);display:grid;gap:12px}#menu .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#colors{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}#colors button{padding:0;min-height:44px;box-shadow:inset 0 -6px 0 #0003}#colors [aria-pressed=true]{outline:4px solid var(--cream);outline-offset:2px}
+#solo{font-size:25px;min-height:58px}#garageb{min-height:58px;font-size:23px}#menu .row:has(#solo){grid-template-columns:1.6fr 1fr}#kartline{margin-top:-4px;font-size:14px;color:#ffe2a0}#joinf{display:grid;grid-template-columns:1fr auto;gap:12px}#code{text-transform:uppercase;text-align:center;font:26px "Lilita One",Impact,sans-serif}#code::placeholder{color:#33283b99;font-size:18px;text-transform:none}
+#msg{min-height:24px;color:#ffe2a0}#menu.busy .p button:not(#cancel){opacity:.5;pointer-events:none}#foot{display:flex;flex-wrap:wrap;gap:4px;margin-left:-12px}label{font-weight:800}
+@media(max-width:700px){#menu{background:linear-gradient(0deg,#33283bee 45%,#33283b55)}}@media(max-height:660px) and (min-width:700px){#menu h1{font-size:64px}#menu h1 br{display:none}#menu{gap:10px}#menu .p{gap:8px}#solo{min-height:48px;font-size:22px}}
+</style>
+<main id="menu" class="scr"><h1>Rooftop <br>Karting</h1><div class="p">
+ <label for="name" style="position:absolute;clip-path:inset(50%)">Your name</label><input id="name" maxlength="12" placeholder="Your name" autocomplete="off" spellcheck="false">
+ <div id="colors" role="group" aria-label="Kart colour"></div>
+ <div class="row"><button id="solo" class="hot">Race the bots</button><button id="garageb" class="sun">Garage</button></div><p id="kartline"></p>
+ <div id="online" style="display:grid;gap:12px"><div class="row"><button id="quick" class="sun">Quick match</button><button id="create">Create a room</button></div>
+ <form id="joinf"><input id="code" maxlength="4" placeholder="Room code" aria-label="Room code" autocomplete="off" autocapitalize="characters"><button>Join</button></form></div>
+ <p id="offline" hidden>This copy is for racing bots. Online rooms work on the web version.</p>
+ <p id="msg" role="status"></p><button id="cancel" hidden>Cancel</button></div>
+ <div id="foot"><button id="howb" class="bare">How to play</button><button id="snd" class="bare">Sound on</button></div></main>
+
+<style>.card{margin:auto;width:min(560px,100%);background:#33283bf2;border-radius:18px;padding:26px;display:grid;gap:16px}.mid{display:grid}.card h2{font-size:clamp(34px,7vw,50px);line-height:1.05}.acts{display:flex;flex-wrap:wrap;gap:12px}
+.list{display:grid;gap:6px}.list li{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:9px;background:#ffffff14;font-size:18px}.list i{width:24px;height:24px;border-radius:7px;background:#ffffff30;flex:none}.list .bot{opacity:.6}.list .me{background:var(--cream);color:var(--ink)}.list b{font:22px "Lilita One",Impact,sans-serif;width:20px}.list span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.list em{font-style:normal;font-variant-numeric:tabular-nums}
+#how dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:0}#how dt{font:19px "Lilita One",Impact,sans-serif;color:var(--sun)}#how dd{margin:0}</style>
+<style>
+#garage{display:grid;align-content:safe center;justify-items:start;background:linear-gradient(90deg,#33283bf0,#33283bc0 40%,#33283b00 62%)}.gp{width:min(470px,100%);display:grid;gap:10px}.gp h2{font-size:clamp(34px,6vw,50px);line-height:1}
+.kind h3{font:19px "Lilita One",Impact,sans-serif;margin:0 0 6px;color:var(--sun)}.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.opts button{font-size:15px;padding:4px;min-height:44px;box-shadow:0 3px 0 #0004}.opts [aria-pressed=true]{background:var(--coral);color:#fff}
+#perks{display:grid;gap:3px;font-size:14px;line-height:1.3}@media(max-height:720px) and (min-width:701px){.kind h3{margin-bottom:3px;font-size:16px}#parts{gap:6px!important}#bars{grid-template-columns:1fr 1fr;column-gap:16px}#bars li{grid-template-columns:6.6em 1fr}}#perks b{font-weight:800;color:var(--sun)}#bars{display:grid;gap:5px}#bars li{display:grid;grid-template-columns:7.5em 1fr;align-items:center;gap:10px;font-size:14px;font-weight:800}.track{display:block;height:10px;border-radius:5px;background:#ffffff26;overflow:hidden}.track i{display:block;height:100%;background:var(--sun);border-radius:5px;transition:width .2s}
+@media(max-width:700px){#garage{align-content:end;background:linear-gradient(0deg,#33283bf2 62%,#33283b00)}.gp h2{font-size:34px}#perks{font-size:13px}}
+</style>
+<section id="garage" class="scr" hidden><div class="gp"><h2>Garage</h2><div id="parts" style="display:grid;gap:10px"></div><ul id="perks"></ul><ul id="bars"></ul><div class="acts"><button id="gdone" class="hot">Done</button><button id="grand" class="bare">Random kart</button></div></div></section>
+<section id="lobby" class="scr mid" hidden><div class="card"><h2 id="ltitle"></h2><p id="lhint" role="status"></p><ul id="seats" class="list"></ul><p id="waiting" hidden>Waiting for the host to start.</p><div class="acts"><button id="go" class="hot"></button><button id="copy">Copy code</button><button id="leave" class="bare">Leave</button></div></div></section>
+<section id="how" class="scr mid" hidden><div class="card"><h2>How to play</h2>
+<dl><dt>Drive</dt><dd>Arrow keys or WASD</dd><dt>Drift</dt><dd>Hold Shift while turning, let go for a boost. You need it for tight corners</dd><dt>Use item</dt><dd>E or Enter</dd><dt>Look back</dt><dd>C</dd><dt>Call the drone</dt><dd>R, if you are stuck or about to fall</dd><dt>Pause</dt><dd>Esc</dd></dl>
+<p>Build your kart in the Garage. Every part has a perk and a cost.</p><dl><dt>Leaf Blower</dt><dd>Blasts karts ahead sideways</dd><dt>Grappling Hook</dt><dd>Pulls you to the kart ahead, or saves you if you use it while falling</dd><dt>Pigeon Swarm</dt><dd>Covers the leader's view</dd><dt>Wet Paint</dt><dd>Drops a puddle that spins karts out</dd><dt>Umbrella</dt><dd>Hop and glide</dd><dt>Rooftop Fan</dt><dd>Launches whoever hits it</dd></dl>
+<p>Press the gas just before the light turns green for a fast start. The yellow crane skips the round tower, but it has no fences.</p><div class="acts"><button id="howx" class="hot">Got it</button></div></div></section>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 0 var(--ink),0 0 8px #33283b99}#hud button,#item{pointer-events:auto}#hud>*{position:absolute}
+#tl0{left:var(--pad);top:max(14px,env(safe-area-inset-top))}#pos{font-size:clamp(54px,9vw,92px);line-height:.9;text-shadow:0 5px 0 var(--ink)}#lap{font-size:24px}#clock{font-size:20px;font-variant-numeric:tabular-nums}
+#stand{left:var(--pad);top:205px;display:grid;gap:4px}#stand li{display:flex;gap:8px;align-items:center;font-size:15px;font-weight:800}#stand i{width:14px;height:14px;border-radius:4px}#stand .me{font-size:18px;color:var(--sun)}
+#map{right:var(--pad);top:max(14px,env(safe-area-inset-top));width:clamp(110px,17vw,190px);height:auto}
+#item{left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);width:104px;height:104px;border-radius:20px;background:#33283bb0;border:5px solid #fff1d066;display:grid;place-items:center;touch-action:none}#item.full{border-color:var(--sun);background:#33283be0}#icon{width:70px;height:70px}#iname{position:absolute;top:104px;white-space:nowrap;font-size:18px}
+#dash{right:var(--pad);bottom:max(16px,env(safe-area-inset-bottom));text-align:right}#speed{font-size:60px;line-height:1}#dash small{font-size:16px}
+#bar{left:50%;bottom:26px;transform:translateX(-50%);width:200px;height:12px;border-radius:6px;background:#33283b80;overflow:hidden}#charge{height:100%;width:0}
+#toast{left:50%;top:172px;transform:translateX(-50%);font-size:clamp(22px,4vw,32px);opacity:0;transition:opacity .2s;text-align:center;width:min(90%,700px)}#toast.on{opacity:1}#wrong{left:50%;top:40%;transform:translateX(-50%);font-size:46px;color:var(--sun);white-space:nowrap}
+#lights{left:50%;top:30%;transform:translateX(-50%);display:flex;gap:14px;padding:14px;border-radius:22px;background:var(--ink)}#lights i{width:clamp(48px,9vw,74px);aspect-ratio:1;border-radius:50%;background:#5a4a63}#lights .on{background:var(--coral)}#lights .go{background:#5fe08a}
+#birds{inset:0;overflow:hidden}#birds svg{position:absolute;animation:flap .5s ease-in-out infinite alternate}@keyframes flap{to{transform:translate(18px,-26px) scaleY(.7) rotate(9deg)}}
+#pbtn{right:var(--pad);top:calc(max(14px,env(safe-area-inset-top)) + clamp(110px,17vw,190px) + 6px);min-height:44px;font-size:16px;padding:4px 14px}
+.t{display:none;width:76px;height:76px;border-radius:50%;background:#fff1d0b0;font-size:18px;padding:0;touch-action:none}.touch .t{display:block}#tl{left:var(--pad);bottom:max(26px,env(safe-area-inset-bottom))}#tr{left:calc(var(--pad) + 92px);bottom:max(26px,env(safe-area-inset-bottom))}#td{right:var(--pad);bottom:max(26px,env(safe-area-inset-bottom));width:92px!important;height:92px!important;background:#ffc93cd0}#tb{right:calc(var(--pad) + 104px);bottom:max(26px,env(safe-area-inset-bottom))}.touch #dash{display:none}.touch #bar{bottom:128px}
+@media(max-width:700px){#item{width:84px;height:84px;left:52%}#icon{width:54px;height:54px}#iname{top:84px;font-size:16px}#toast{top:240px}#stand{top:160px}#stand li:not(.me){font-size:13px}}@media(max-height:520px){#stand{display:none}#toast{top:138px}#lights{top:36%}}
+</style>
+<section id="hud" hidden><div id="birds" hidden></div><div id="tl0"><div id="pos" class="d"></div><div id="lap" class="d"></div><div id="clock"></div></div><ol id="stand"></ol><canvas id="map" width="390" height="390" aria-label="Track map"></canvas>
+<div id="item"><svg id="icon" viewBox="0 0 64 64" aria-hidden="true"></svg><span id="iname" class="d"></span></div><div id="dash"><span id="speed" class="d">0</span> <small>km/h</small></div><div id="bar"><div id="charge"></div></div>
+<div id="toast" class="d" role="status"></div><div id="wrong" class="d" hidden>Wrong way</div><div id="lights" hidden><i id="l0"></i><i id="l1"></i><i id="l2"></i></div><button id="pbtn">Menu</button>
+<button id="tl" class="t" aria-label="Steer left">Left</button><button id="tr" class="t" aria-label="Steer right">Right</button><button id="tb" class="t">Brake</button><button id="td" class="t">Drift</button></section>
+<section id="pause" class="scr mid" hidden style="background:#33283b66"><div class="card" style="width:min(400px,100%)"><h2 id="ptitle">Paused</h2><button id="resume" class="hot">Keep racing</button><button id="respawn">Call the drone</button><button id="restart">Restart</button><button id="pquit" class="bare">Quit to menu</button></div></section>
+<section id="results" class="scr mid" hidden><div class="card"><h2 id="place"></h2><ol id="rows" class="list"></ol><p id="best"></p><div class="acts"><button id="again" class="hot"></button><button id="quit" class="bare">Main menu</button></div></div></section>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-blower" viewBox="0 0 64 64"><path fill="#ff5a3c" d="M6 26h22v20H6z"/><path fill="#fff1d0" d="M28 29l18 3v8l-18 3z"/><path fill="none" stroke="#fff1d0" stroke-width="5" d="M11 26v-9h12v9"/><path stroke="#ffc93c" stroke-width="4" stroke-linecap="round" d="M50 30l9-6M51 36h10M50 42l9 6"/></symbol>
+<symbol id="i-grapple" viewBox="0 0 64 64"><path fill="none" stroke="#fff1d0" stroke-width="6" stroke-linecap="round" d="M32 58V24M32 24c-3-12-20-10-20 5M32 24c3-12 20-10 20 5M32 24V8"/><path fill="#ffc93c" d="M12 38l-6-10h12zM52 38l6-10H46zM32 2l6 11H26z"/></symbol>
+<symbol id="i-pigeons" viewBox="0 0 64 64"><path fill="#b9b4d0" d="M8 40c4-16 18-18 24-12l4-8c3-8 14-8 16 0l8 4-8 4c0 18-14 26-28 22L6 54z"/><path fill="#7d779c" d="M14 40c8-6 18-4 22 4-8 4-16 2-22-4z"/><circle cx="45" cy="21" r="2.6" fill="#33283b"/></symbol>
+<symbol id="i-paint" viewBox="0 0 64 64"><path fill="#fff1d0" d="M12 20h36v36H12z"/><ellipse cx="30" cy="20" rx="18" ry="7" fill="#ff4fa0"/><path fill="#ff4fa0" d="M12 20v16c0 5 7 5 7 0v-4c0-4 6-4 6 0v14c0 5 8 5 8 0V30c0-4 6-4 6 0s9 5 9-2v-8z"/><path fill="none" stroke="#b9b4d0" stroke-width="3" d="M12 20C12 2 48 2 48 20"/></symbol>
+<symbol id="i-umbrella" viewBox="0 0 64 64"><path fill="#ff5a3c" d="M4 32C6 2 58 2 60 32c-6-6-13-6-19 0-5-6-13-6-18 0-6-6-13-6-19 0z"/><path fill="#ffc93c" d="M23 32C24 16 30 8 32 8s8 8 9 24c-5-6-13-6-18 0z"/><path fill="none" stroke="#fff1d0" stroke-width="4" stroke-linecap="round" d="M32 30v22c0 8 11 8 11 0"/></symbol>
+<symbol id="i-fan" viewBox="0 0 64 64"><rect x="5" y="5" width="54" height="54" rx="8" fill="#b9b4d0"/><circle cx="32" cy="32" r="22" fill="#33283b"/><path fill="#ffc93c" d="M32 32c-14-4-12-18 0-18 6 4 6 12 0 18zM32 32c4-14 18-12 18 0-4 6-12 6-18 0zM32 32c14 4 12 18 0 18-6-4-6-12 0-18zM32 32c-4 14-18 12-18 0 4-6 12-6 18 0z"/><circle cx="32" cy="32" r="4" fill="#fff1d0"/></symbol>
+</defs></svg>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+// Fonts first (they are painted onto the signs), then the game files in order.
+{ const fail = m => { const l = document.getElementById('load'); if (l) l.firstElementChild.textContent = m; };
+  const add = f => new Promise((ok, no) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = () => no(Error('Could not load ' + f)); document.body.append(s); });
+  (async () => { await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
+    if (!window.THREE) return fail('Could not load the 3D engine. Refresh to try again.');
+    for (const f of ['parts.js', 'track.js', 'world.js', 'audio.js', 'net.js', 'game.js']) await add(f);
+    try { Game.boot(); } catch (e) { console.error(e); fail(/WebGL/.test(e.message) ? 'This browser has 3D graphics turned off.' : 'Something went wrong starting the game. Refresh to try again.'); }
+  })().catch(e => fail(e.message)); }
+</script>
+</body></html>
