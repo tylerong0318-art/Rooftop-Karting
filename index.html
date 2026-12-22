@@ -88,12 +88,12 @@ button.hot{background:var(--coral);color:#fff}button.sun{background:var(--sun)}b
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 // Fonts first (they are painted onto the signs), then the game files in order.
-{ const fail = m => { const l = document.getElementById('load'); if (l) l.firstElementChild.textContent = m; };
+{ const fail = m => { const l = document.getElementById('load'); if (l) { l.style.zIndex = 9; l.style.padding = '24px'; l.firstElementChild.textContent = m; } };
   const add = f => new Promise((ok, no) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = () => no(Error('Could not load ' + f)); document.body.append(s); });
   (async () => { await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
     if (!window.THREE) return fail('Could not load the 3D engine. Refresh to try again.');
     for (const f of ['parts.js', 'track.js', 'world.js', 'audio.js', 'net.js', 'game.js']) await add(f);
-    try { Game.boot(); } catch (e) { console.error(e); fail(/WebGL/.test(e.message) ? 'This browser has 3D graphics turned off.' : 'Something went wrong starting the game. Refresh to try again.'); }
+    try { Game.boot(); } catch (e) { console.error(e); fail(/WebGL/.test(e.message) ? 'This browser has 3D graphics turned off. Turn on hardware acceleration in its settings, or try another browser.' : 'Something went wrong starting the game. Refresh to try again.'); }
   })().catch(e => fail(e.message)); }
 </script>
 </body></html>
