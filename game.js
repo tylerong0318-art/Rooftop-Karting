@@ -19,6 +19,7 @@ const Game = (() => {
       const k = { i, name: p.name, ci: p.ci, bot: p.bot, own: i === mine || (p.bot && host), x: q.x, y: q.y, z: q.z, yaw: q.yaw, vx: 0, vy: 0, vz: 0, s, prog: s - T.L, lat, mode: 'drive', mt: 0, ground: true, safe: s, safeLat: lat, gy: q.y, air: 0,
         drift: 0, charge: 0, boost: 0, spin: 0, inv: 0, birds: 0, umb: 0, item: null, roll: 0, pull: null, pullT: 0, fin: 0, steer: 0, gas: 0, pane: -1, skill: .92 + ((i * 37) % 10) / 170, line: ((i * 53) % 9 - 4), think: 1 + i * .4, use: 0, roty: 0, lapSeen: 0, wrong: 0, best: 0, lapT: 0, rx: q.x, ry: q.y, rz: q.z, ryaw: q.yaw, seen: 0 };
       k.build = Parts.clean(p.build); k.st = Parts.stats(k.build); k.v = W.kart(p.ci, i === mine ? '' : p.name, k.build); karts.push(k); });
+    karts.filter(k => k.bot).sort(() => Math.random() - .5).forEach((k, i, a) => k.dare = i < Math.max(1, Math.ceil(a.length * .5)) ? .7 : 0);   // about half the bots, different ones each race
     me = karts[mine]; state = 'count'; count = 3.6; lastBeep = 9; race = 0; results = null; endAt = 0; firstFin = 0; paused = false; cam.init = false; show('hud'); $('lights').hidden = false; toast(''); board(); if (me) me.gasAt = 0;
   }
 
@@ -136,6 +137,7 @@ const Game = (() => {
   function brain(k, dt) {
     const v = Math.hypot(k.vx, k.vz), lead = order()[0], hp = me ? me.prog : lead.prog; k.band = k.fin ? .9 : clamp(1 + (hp - k.prog) / 900, .87, 1.06); k.think -= dt;
     if (k.think <= 0) { k.think = 1.2 + Math.random() * 2; k.line = (Math.random() - .5) * 9; if (!k.item) { const bs = T.boxes.filter(b => b.until < clock && T.delta(b.s, k.s) > 8 && T.delta(b.s, k.s) < 60); if (bs.length) k.line = bs[Math.floor(Math.random() * bs.length)].lat; } k.dodge = Math.random() < .72; }
+    const cut = shortcut(k, v); if (cut) { if (k.item === 'grapple' && k.roll <= 0 && fell(k) && k.y < 24) useItem(k); return cut; }
     const look = 9 + v * .42, s = k.s + look, sec = T.secAt(s), hw = sec.type === 'bridge' ? 6 : 9; let lat = clamp(k.line, -hw + 2.6, hw - 2.6); for (const b of T.bridges) { const d = T.delta(b.a, k.s); if (d > -26 && d < 26) lat = clamp(lat, -2.6, 2.6); }
     for (const g of T.gaps) { const d = T.delta(g.a, k.s); if (d > -14 && d < 32) lat = clamp(lat, -3, 3); }
     const Gl = T.glass, dg = T.delta(Gl.a, k.s); if (dg < 14 && dg > -20 && (k.dodge || Gl.crack.some(c => c > 1))) lat = k.line > 0 ? 8 : -8;
@@ -144,6 +146,16 @@ const Game = (() => {
     const q = T.at(k.s + 5), r = T.at(k.s + 21), cur = Math.abs(angd(Math.atan2(r.tx, r.tz), Math.atan2(q.tx, q.tz))) / 16, vm = 1.95 / Math.max(cur, .01);
     if (k.item && k.roll <= 0 && state === 'race') { if (fell(k) && k.item === 'grapple') { if (k.y < 24) useItem(k); } else { k.use -= dt; if (k.use <= 0 && k.ground) { const o = karts.some(x => x !== k && Math.hypot(x.x - k.x, x.z - k.z) < 13 && T.delta(x.s, k.s) > 0); if (k.item !== 'blower' || o || k.use < -6) { if (k.item !== 'umbrella' || (cur < .015 && T.gaps.every(g => { const d = T.delta(g.a, k.s); return d < -15 || d > 75; }))) useItem(k); if (k.item) k.use = 2; } } } }
     return { steer: st, gas: v < vm ? 1 : 0, brake: v > vm + 4 ? 1 : 0, drift: 0 };
+  }
+  // Daring bots try the crane. They decide once a lap, as they land on the helipad roof, and carry on normally if they miss it.
+  const CUT = T.sOf(58, 178);
+  function shortcut(k, v) {
+    const C = T.crane, d = T.delta(CUT, k.s), al = (k.x - C.A.x) * C.dx + (k.z - C.A.z) * C.dz;
+    if (!k.cut) { if (d < 2 && d > -10 && k.cutLap !== k.lapSeen) { k.cutLap = k.lapSeen; k.cut = Math.random() < (k.dare || 0); k.cutOff = (Math.random() - .5) * 3; } if (!k.cut) return null; }
+    if (k.mode !== 'drive' || k.spin > 0 || al > C.len + 2 || k.x > C.B.x + 3) { k.cut = false; k.line = -6; k.dodge = true; k.think = 2.5; return null; }   // over, or knocked off course
+    const L = Math.max(5, al + 9 + v * .25), off = k.cutOff * Math.min(1, L / C.len), x = C.A.x + C.dx * L - C.dz * off, z = C.A.z + C.dz * L + C.dx * off;
+    let st = -angd(Math.atan2(x - k.x, z - k.z), k.yaw) * 2.8; if (k.birds > 0) st += Math.sin(clock * 5 + k.i) * .35;
+    return { steer: st, gas: 1, brake: 0, drift: 0 };
   }
   const zero = { steer: 0, gas: 0, brake: 0, drift: 0 };
   function input() { let s = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0) + touch.r - touch.l, b = keys.ArrowDown || keys.KeyS || touch.brake ? 1 : 0; return { steer: s, gas: (keys.ArrowUp || keys.KeyW || (touch.on && !b)) ? 1 : 0, brake: b, drift: keys.ShiftLeft || keys.ShiftRight || keys.Space || touch.drift ? 1 : 0 }; }
