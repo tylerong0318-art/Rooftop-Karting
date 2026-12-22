@@ -102,6 +102,7 @@ const Game = (() => {
     if (k.mode === 'drive' && !k.fin && (k.bot || inp.gas || inp.brake)) { k.stuckT = (k.stuckT || 0) + dt; if (k.stuckT > (k.bot ? 3 : 4.5)) { const moved = Math.abs(k.prog - (k.stuckP ?? k.prog - 99)); k.stuckT = 0; k.stuckP = k.prog; if (moved < 8) { rescue(k); if (k === me) toast('Stuck? The drone has you'); return; } } } else { k.stuckT = 0; k.stuckP = k.prog; }
     if (k.ground || k.y < k.gy + 2) {
       for (const p of T.pads) if (Math.abs(T.delta(k.s, p.s)) < 3 && Math.abs(k.lat - p.lat) < 3 && k.boost < .75) { k.boost = .95; if (k === me) Sound.play('boost'); }
+      if (k.boost < .75 && k.ground && Math.hypot(k.x - T.crane.pad.x, k.z - T.crane.pad.z) < 3.6) { k.boost = .95; if (k === me) Sound.play('boost'); }
       if (!k.item) for (let b = 0; b < T.boxes.length; b++) { const q = T.boxes[b]; if (q.until < clock && ((q.x - k.x) ** 2 + (q.z - k.z) ** 2 < 5 && Math.abs(q.y - k.y) < 3 || (q.x - k.x) ** 2 + (q.z - k.z) ** 2 < 5 * k.st.magnet ** 2 && Math.abs(q.y - k.y) < 3)) { emit({ e: 'box', i: k.i, b }); give(k); break; } }
       if (k.inv <= 0) for (const h of haz) if ((h.by !== k.i || clock > h.arm) && (h.x - k.x) ** 2 + (h.z - k.z) ** 2 < 5.5 && Math.abs(h.y - k.y) < 1.4) { emit({ e: 'hit', i: k.i, id: h.id }); break; }
     }

@@ -67,7 +67,9 @@ const Track = (() => {
   }
   const sOf = (x, z) => nearest(x, z).s;
   // Crane beam: leaves the helipad roof and skips the round tower.
-  const A = { x: 84, y: 31, z: 148 }, B = { x: 128.5, y: 33, z: 96 }, crane = { A, B, hw: 2.7, len: Math.hypot(B.x - A.x, B.z - A.z) }; crane.dx = (B.x - A.x) / crane.len; crane.dz = (B.z - A.z) / crane.len;
+  const A = { x: 88, y: 31, z: 152 }, B = { x: 131, y: 33, z: 104 }, crane = { A, B, hw: 4.6, flare: 5.5, len: Math.hypot(B.x - A.x, B.z - A.z) }; crane.dx = (B.x - A.x) / crane.len; crane.dz = (B.z - A.z) / crane.len;
+  crane.wide = al => crane.hw + crane.flare * Math.max(0, 1 - al / 24);            // funnel mouth, narrowing to the beam
+  crane.at = al => { const k = Math.max(0, Math.min(1, (al - 20) / (crane.len - 34))); return A.y + (B.y - A.y) * k * k * (3 - 2 * k); };   // level with both roofs at the ends
   // Skylight in the teal building: 2 x 3 glass panes
   const glass = { a: sOf(156, 100), len: 5, hw: 5, rows: 3, cols: 2, hole: [151, 161, 85, 100], crack: new Array(6).fill(0), until: new Array(6).fill(0) }; glass.b = glass.a + glass.len * glass.rows;
   const pane = (s, lat) => s < glass.a || s >= glass.b || Math.abs(lat) >= glass.hw ? -1 : Math.floor((s - glass.a) / glass.len) * 2 + (lat > 0 ? 1 : 0);
@@ -76,11 +78,11 @@ const Track = (() => {
     if (r >= 0) { o.pane = r === 5 ? pane(n.s, n.lat) : -1; if (o.pane >= 0 && glass.crack[o.pane] >= 3) return o; o.on = true; o.edge = edge(roofs[r], x, z); o.y = roofs[r].h + ramp(n.s) * Math.max(0, Math.min(1, (RW - Math.abs(n.lat)) / 1.6)); return o; }
     if (sec.type === 'bridge' && Math.abs(n.lat) <= sec.hw) { o.on = true; o.edge = sec.hw - Math.abs(n.lat); o.y = at(n.s).y; return o; }
     const dx = x - A.x, dz = z - A.z, al = dx * crane.dx + dz * crane.dz, la = dx * -crane.dz + dz * crane.dx;
-    if (al > 0 && al < crane.len && Math.abs(la) < crane.hw) { o.on = o.crane = true; o.y = A.y + (B.y - A.y) * al / crane.len; }
+    if (al > 0 && al < crane.len && Math.abs(la) < crane.wide(al)) { o.on = o.crane = true; o.y = crane.at(al); }
     return o;
   }
   const safe = s => { for (const g of gaps) { const d = delta(g.a, s); if (d > g.a - g.b && d < 30) { const q = S[(S.indexOf(g) + S.length - 1) % S.length]; return wrap(g.a - Math.min(30, g.a - q.a - 4)); } } return wrap(s); };   // run-up before a jump
   const boxes = []; [[0, 24], [0, 90], [76, 178], [176, 12], [242, -64], [152, -140], [22, -140]].forEach(([x, z]) => { const s = sOf(x, z); for (let j = 0; j < 4; j++) boxes.push({ s, lat: (j - 1.5) * 4.2, until: 0 }); });
-  const pads = gaps.map(g => ({ s: g.a - 14, lat: 0 }));
+  const pads = gaps.map(g => ({ s: g.a - 14, lat: 0 })); crane.pad = { x: A.x + crane.dx * 34, z: A.z + crane.dz * 34 };
   return { ramp, roofs, edge, roofAt, corners, solids: [], L, N, P, S, gaps, bridges, RAMP, RW, wrap, delta, secAt, at, floor, pos, nearest, ground, safe, crane, glass, boxes, pads, sOf };
 })();
