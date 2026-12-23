@@ -1,6 +1,7 @@
 // Driving, items, bots, race rules and the on-screen display.
 const Game = (() => {
-  const T = Track, W = World, $ = id => document.getElementById(id), clamp = (v, a, b) => v < a ? a : v > b ? b : v, LAPS = 3, G = 30, MAXV = 31, HOVER = 1;
+  let T = null, W = null;                                  // the loaded track and city
+  const $ = id => document.getElementById(id), clamp = (v, a, b) => v < a ? a : v > b ? b : v, LAPS = 3, G = 30, MAXV = 31, HOVER = 1;
   const angd = (a, b) => { let d = (a - b) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
   const BOTS = ['Gus', 'Pip', 'Marlow', 'Dot', 'Ziggy', 'Bex'];
   const ITEMS = { blower: 'Leaf Blower', grapple: 'Grappling Hook', pigeons: 'Pigeon Swarm', paint: 'Wet Paint', umbrella: 'Umbrella', fan: 'Rooftop Fan' };
@@ -10,10 +11,16 @@ const Game = (() => {
   const save = () => { try { localStorage.setItem('rk-me', JSON.stringify(profile)); } catch (e) { } };
   const human = k => !k.bot, busy = () => state === 'count' || state === 'race' || state === 'done';
 
+  // ---------- maps ----------
+  let mapId = 'sunset', playMap = 'sunset'; if (Maps.ok(profile.map)) mapId = profile.map;
+  function useMap(id) { if (!Maps.ok(id)) id = 'sunset'; if (T && T.def.id === id) return; Gfx.load(id); T = Track; W = World; pv = null; mapLines(); cam.init = false; }
+  // Building a city takes a moment, so show what is happening and let the screen paint first.
+  function withMap(id, done) { if (T && T.def.id === id) return done(); const b = $('building'); b.textContent = 'Building ' + Maps.get(id).name; b.hidden = false; const go = () => { try { useMap(id); } catch (e) { console.error(e); } b.hidden = true; done(); }; window.RK_MANUAL ? go() : setTimeout(go, 60); }
+
   // ---------- setup ----------
-  function clear() { karts.forEach(k => W.scene.remove(k.v.g)); karts = []; haz.forEach(h => W.scene.remove(h.m)); haz = []; T.boxes.forEach(b => b.until = 0); T.glass.crack.fill(0); T.glass.until.fill(0); W.glassLook(); me = null; }
-  function start(list, mine) {
-    clear(); online = Net.mode !== 'off'; const host = Net.mode !== 'guest', used = list.map(p => p.ci), names = BOTS.filter(n => !list.some(p => p.name === n)); const all = list.map(p => ({ ...p, bot: false }));
+  function clear() { if (!T) return; karts.forEach(k => W.scene.remove(k.v.g)); karts = []; haz.forEach(h => W.scene.remove(h.m)); haz = []; T.boxes.forEach(b => b.until = 0); T.glass.crack.fill(0); T.glass.until.fill(0); W.glassLook(); me = null; }
+  function start(list, mine, map) {
+    useMap(map || mapId); clear(); unpreview(); $('building').hidden = true; online = Net.mode !== 'off'; const host = Net.mode !== 'guest', used = list.map(p => p.ci), names = BOTS.filter(n => !list.some(p => p.name === n)); const all = list.map(p => ({ ...p, bot: false }));
     while (all.length < 6) { let ci = 0; while (used.includes(ci)) ci++; if (ci > 5) ci = 0; used.push(ci); all.push({ name: names.shift() || 'Bot', ci, bot: true, build: Parts.random() }); }
     all.forEach((p, i) => { const slot = 5 - i, s = T.L - 6 - Math.floor(slot / 1) * 4.6, lat = i % 2 ? 4 : -4, q = T.pos(s, lat);
       const k = { i, name: p.name, ci: p.ci, bot: p.bot, own: i === mine || (p.bot && host), x: q.x, y: q.y, z: q.z, yaw: q.yaw, vx: 0, vy: 0, vz: 0, s, prog: s - T.L, lat, mode: 'drive', mt: 0, ground: true, safe: s, safeLat: lat, gy: q.y, air: 0,
@@ -100,7 +107,7 @@ const Game = (() => {
     if (k.y < CLOUD - 1) { emit({ e: 'poof', i: k.i }); rescue(k); return; }
     if (state !== 'race') return;
     // Never leave anyone trapped: if a kart cannot move for a few seconds, the drone fetches it.
-    if (k.mode === 'drive' && !k.fin && (k.bot || inp.gas || inp.brake)) { k.stuckT = (k.stuckT || 0) + dt; if (k.stuckT > (k.bot ? 3 : 4.5)) { const moved = Math.abs(k.prog - (k.stuckP ?? k.prog - 99)); k.stuckT = 0; k.stuckP = k.prog; if (moved < 8) { rescue(k); if (k === me) toast('Stuck? The drone has you'); return; } } } else { k.stuckT = 0; k.stuckP = k.prog; }
+    if (k.mode === 'drive' && !k.fin && (k.bot && !inp.brake && inp.gas || !k.bot && (inp.gas || inp.brake))) { k.stuckT = (k.stuckT || 0) + dt; if (k.stuckT > (k.bot ? 3 : 4.5)) { const moved = Math.abs(k.prog - (k.stuckP ?? k.prog - 99)); k.stuckT = 0; k.stuckP = k.prog; if (moved < 8) { rescue(k); if (k === me) toast('Stuck? The drone has you'); return; } } } else { k.stuckT = 0; k.stuckP = k.prog; }
     if (k.ground || k.y < k.gy + 2) {
       for (const p of T.pads) if (Math.abs(T.delta(k.s, p.s)) < 3 && Math.abs(k.lat - p.lat) < 3 && k.boost < .75) { k.boost = .95; if (k === me) Sound.play('boost'); }
       if (k.boost < .75 && k.ground && Math.hypot(k.x - T.crane.pad.x, k.z - T.crane.pad.z) < 3.6) { k.boost = .95; if (k === me) Sound.play('boost'); }
@@ -121,10 +128,13 @@ const Game = (() => {
   // Solid scenery: rooftop units, posts, the crane mast and every building in the city.
   function bang(k, dt) {
     const R = 1.2; let hit = false;
-    for (const q of T.solids) { const dx = k.x - q.x, dz = k.z - q.z, far = q.r + R; if (dx > far || dx < -far || dz > far || dz < -far || k.y > q.top || k.y < q.y0) continue; const c = Math.cos(q.yaw), s = Math.sin(q.yaw), u = dx * c - dz * s, v = dx * s + dz * c, cu = clamp(u, -q.hx, q.hx), cv = clamp(v, -q.hz, q.hz); let nu = u - cu, nv = v - cv, d = Math.hypot(nu, nv); if (d >= R) continue;
+    for (const q of T.solids) { if (q.mv && k.inv > 0) continue; const dx = k.x - q.x, dz = k.z - q.z, far = q.r + R; if (dx > far || dx < -far || dz > far || dz < -far || k.y > q.top || k.y < q.y0) continue; const c = Math.cos(q.yaw), s = Math.sin(q.yaw), u = dx * c - dz * s, v = dx * s + dz * c, cu = clamp(u, -q.hx, q.hx), cv = clamp(v, -q.hz, q.hz); let nu = u - cu, nv = v - cv, d = Math.hypot(nu, nv); if (d >= R) continue;
       if (k.vy < 0 && k.y > q.top + k.vy * dt * 2 - .5) { k.y = q.top; if (q.off) { k.vy = -k.vy * .25; k.vx *= .96; k.vz *= .96; if (!(k.off > 0)) { k.off = 1; if (k === me) { Sound.play('bump'); shake = .3; } } } else k.vy = 7; k.ground = false; hit = true; continue; }   // came down on top
       let pen = R - d; if (d < 1e-4) { const a = q.hx - Math.abs(u), b = q.hz - Math.abs(v); if (a < b) { nu = Math.sign(u) || 1; nv = 0; pen = a + R; } else { nu = 0; nv = Math.sign(v) || 1; pen = b + R; } } else { nu /= d; nv /= d; }
       const nx = nu * c + nv * s, nz = -nu * s + nv * c, vn = k.vx * nx + k.vz * nz; k.x += nx * pen; k.z += nz * pen; hit = true;
+      if (q.mv) { const rv = (k.vx - q.vx) * nx + (k.vz - q.vz) * nz, hit = q.mv === 'train' ? 21 : q.mv === 'cable' ? 13 : 11; k.vx = k.vx * .35 + nx * hit + q.vx * .35; k.vz = k.vz * .35 + nz * hit + q.vz * .35; k.vy = Math.max(k.vy, q.mv === 'train' ? 6 : 3); k.y += .1; k.ground = false; k.spin = .8 * k.st.spin; k.inv = 1.4; k.drift = k.charge = k.boost = 0; k.shove = .5; W.burst(k.x - nx, k.y + 1, k.z - nz, 16, 0xffe27a, 8, .4, .5); if (k === me) { Sound.play('hit'); shake = .7; toast({ train: 'Hit by the train', cable: 'Hit by a cable car', dragon: 'Bumped by the dragon' }[q.mv]); } return true; }
+      // Pushing against a long wall gently turns the kart to run along it, so nobody gets pinned nose-first.
+      if (q.soft && !q.prop && Math.max(q.hx, q.hz) > 3) { const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw), into = -(fx * nx + fz * nz); if (into > .5 && k.gas) { let al = fx * -nz + fz * nx; if (Math.abs(al) < .25) { const c = T.at(k.s + 16); al = -nz * c.tx + nx * c.tz; } const d = al >= 0 ? 1 : -1; k.yaw += clamp(angd(Math.atan2(-nz * d, nx * d), k.yaw), -1, 1) * dt * 2.6; } }
       if (q.soft) { if (vn < 0) { k.vx -= nx * vn * 1.08; k.vz -= nz * vn * 1.08; if (vn < -6) { W.burst(k.x - nx, k.y + .6, k.z - nz, 4, 0xffd45a, 5, .25, .35); if (k === me) Sound.play('bump'); } } continue; }
       if (vn < 0) { k.vx -= nx * vn * 1.4; k.vz -= nz * vn * 1.4; if (vn < -3) { k.boost = 0; k.shove = Math.max(k.shove || 0, .2); if (vn < -9) { k.drift = 0; k.charge = 0; } W.burst(k.x - nx, k.y + .8, k.z - nz, 10, 0xffe27a, 7, .3, .45); if (k === me) { Sound.play(vn < -12 ? 'hit' : 'bump'); shake = Math.max(shake, Math.min(.6, -vn * .025)); } } } }
     return hit;
@@ -143,16 +153,17 @@ const Game = (() => {
     const Gl = T.glass, dg = T.delta(Gl.a, k.s); if (dg < 14 && dg > -20 && (k.dodge || Gl.crack.some(c => c > 1))) lat = k.line > 0 ? 8 : -8;
     if (k.dodge) for (const h of haz) { const d = T.delta(h.s, k.s); if (d > 0 && d < 26 && Math.abs(h.lat - lat) < 3) lat = clamp(h.lat + (h.lat > 0 ? -4 : 4), -hw + 2, hw - 2); }
     const p = T.pos(s, lat), a = Math.atan2(p.x - k.x, p.z - k.z); let st = -angd(a, k.yaw) * 2.8; if (k.birds > 0) st += Math.sin(clock * 5 + k.i) * .35;
+    // look out for trains, cable cars and dragons: wait for the train, swerve round the others
+    let halt = false; for (const c of T.cross) { const d = T.delta(c.s, k.s); if (d < 2 || d > 46) continue; const eta = d / Math.max(v, 8), P = T.at(c.s); for (const m of c.list) { const f = m.at(race + eta), g = f.off ? null : f; if (!g) continue; const l = (g.x - P.x) * P.rx + (g.z - P.z) * P.rz, al = (g.x - P.x) * P.tx + (g.z - P.z) * P.tz; if (c.kind === 'train') { for (const u of [-.5, 0, .5]) { const e = m.at(race + eta + u); if (!e.off && Math.abs((e.x - P.x) * P.rx + (e.z - P.z) * P.rz) < 15 && d < 34 && d > 7) halt = true; } } else if (Math.abs(l) < 11 && Math.abs(al) < 9 && Math.abs(l - k.lat) < 6) st += clamp((l > 0 ? 1 : -1) * -.55 * (k.nerve || 1), -.8, .8); } }
     const q = T.at(k.s + 5), r = T.at(k.s + 21), cur = Math.abs(angd(Math.atan2(r.tx, r.tz), Math.atan2(q.tx, q.tz))) / 16, vm = 1.95 / Math.max(cur, .01);
     if (k.item && k.roll <= 0 && state === 'race') { if (fell(k) && k.item === 'grapple') { if (k.y < 24) useItem(k); } else { k.use -= dt; if (k.use <= 0 && k.ground) { const o = karts.some(x => x !== k && Math.hypot(x.x - k.x, x.z - k.z) < 13 && T.delta(x.s, k.s) > 0); if (k.item !== 'blower' || o || k.use < -6) { if (k.item !== 'umbrella' || (cur < .015 && T.gaps.every(g => { const d = T.delta(g.a, k.s); return d < -15 || d > 75; }))) useItem(k); if (k.item) k.use = 2; } } } }
-    return { steer: st, gas: v < vm ? 1 : 0, brake: v > vm + 4 ? 1 : 0, drift: 0 };
+    return { steer: st, gas: !halt && v < vm ? 1 : 0, brake: (halt && v > 3) || v > vm + 4 ? 1 : 0, drift: 0 };
   }
   // Daring bots try the crane. They decide once a lap, as they land on the helipad roof, and carry on normally if they miss it.
-  const CUT = T.sOf(58, 178);
   function shortcut(k, v) {
-    const C = T.crane, d = T.delta(CUT, k.s), al = (k.x - C.A.x) * C.dx + (k.z - C.A.z) * C.dz;
+    const C = T.crane, d = T.delta(C.s, k.s), al = (k.x - C.A.x) * C.dx + (k.z - C.A.z) * C.dz;
     if (!k.cut) { if (d < 2 && d > -10 && k.cutLap !== k.lapSeen) { k.cutLap = k.lapSeen; k.cut = Math.random() < (k.dare || 0); k.cutOff = (Math.random() - .5) * 3; } if (!k.cut) return null; }
-    if (k.mode !== 'drive' || k.spin > 0 || al > C.len + 2 || k.x > C.B.x + 3) { k.cut = false; k.line = -6; k.dodge = true; k.think = 2.5; return null; }   // over, or knocked off course
+    if (k.mode !== 'drive' || k.spin > 0 || al > C.len + 2 || (al > 30 && Math.abs((k.z - C.A.z) * C.dx - (k.x - C.A.x) * C.dz) > 14)) { k.cut = false; k.line = clamp(k.lat, -6, 6); k.dodge = true; k.think = 2.5; return null; }   // over, or knocked off course
     const L = Math.max(5, al + 9 + v * .25), off = k.cutOff * Math.min(1, L / C.len), x = C.A.x + C.dx * L - C.dz * off, z = C.A.z + C.dz * L + C.dx * off;
     let st = -angd(Math.atan2(x - k.x, z - k.z), k.yaw) * 2.8; if (k.birds > 0) st += Math.sin(clock * 5 + k.i) * .35;
     return { steer: st, gas: 1, brake: 0, drift: 0 };
@@ -171,7 +182,7 @@ const Game = (() => {
     if (state === 'menu' || state === 'lobby') return;
     if (state === 'count') { count -= dt; const n = Math.ceil(count - .6); if (n !== lastBeep) { lastBeep = n; if (n >= 1 && n <= 3) { Sound.play('beep'); } lights(n); } if (me) { const g = input().gas; if (g && !me.gasAt) me.gasAt = count; if (!g) me.gasAt = 0; }
       if (count <= .6) { state = 'race'; Sound.play('go'); lights(0); setTimeout(() => $('lights').hidden = true, 900); if (me && me.gasAt && me.gasAt - .6 < .75) { me.boost = 1; Sound.play('boost'); toast('Perfect start'); } } }
-    else race += dt;
+    else race += dt; T.move(race);
     const live = state !== 'count'; for (const k of karts) { k.px = k.x; k.py = k.y; k.pz = k.z; k.pyaw = k.yaw; }
     for (const k of karts) if (k.own) { k.band = k.band || 1; drive(k, !live ? zero : (k.bot || k.fin) ? brain(k, dt) : input(), dt); } else { k.x += k.vx * dt; k.z += k.vz * dt; if (!k.ground) { k.y += k.vy * dt; if (k.mode === 'drive') k.vy -= (k.umb > 0 ? 5 : G) * dt; } else k.y += k.vy * dt; for (const t of ['birds', 'spin']) if (k[t] > 0) k[t] -= dt; }
     for (let i = haz.length - 1; i >= 0; i--) if (haz[i].t < clock) { W.scene.remove(haz[i].m); haz.splice(i, 1); }
@@ -187,10 +198,10 @@ const Game = (() => {
     $('rows').replaceChildren(...results.map((q, n) => { const k = karts[q.i], li = document.createElement('li'); if (k === me) li.className = 'me'; const a = document.createElement('b'), d = document.createElement('i'), s = document.createElement('span'), e = document.createElement('em'); a.textContent = n + 1; d.style.background = hex(k.ci); s.textContent = k === me ? k.name + ' (you)' : k.name; e.textContent = q.dnf ? 'Did not finish' : time(+q.t || 0); li.append(a, d, s, e); return li; }));
     $('best').textContent = me && me.best ? 'Your best lap: ' + time(me.best) : ''; $('again').textContent = online ? 'Back to the room' : 'Race again'; show('results'); }
   function onLeft(slot, name) { const k = karts[slot]; if (busy() && k && !k.own) { k.bot = true; k.own = true; k.band = 1; k.s = T.nearest(k.x, k.z).s; k.safe = k.s; if (k.mode !== 'drive') { k.to = { ...T.pos(T.safe(k.s), 0), s: T.safe(k.s) }; land(k); } toast(name + ' left. A bot took over'); } }
-  function onHostLeft() { clear(); state = 'menu'; show('menu'); say('The host left, so the room closed.'); }
+  function onHostLeft() { clear(); state = 'menu'; show('menu'); withMap(mapId, () => { }); say('The host left, so the room closed.'); }
 
   // ---------- drawing ----------
-  const cam = { init: false, x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, f: 66 }; let shake = 0, menuS = 20;
+  const cam = { init: false, x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, f: 66 }; let shake = 0;
   function view(dt, mix = 1) {
     for (const k of karts) { const v = k.v, a = k.own ? 1 : 1 - Math.exp(-15 * dt); let tx = k.x, ty = k.y, tz = k.z, tw = k.yaw; if (mix < 1 && k.px != null && Math.abs(k.x - k.px) + Math.abs(k.z - k.pz) < 3) { tx = k.px + (tx - k.px) * mix; ty = k.py + (ty - k.py) * mix; tz = k.pz + (tz - k.pz) * mix; tw = k.pyaw + angd(k.yaw, k.pyaw) * mix; }
       if (!k.own && Math.hypot(tx - k.rx, tz - k.rz) > 14) { k.rx = tx; k.ry = ty; k.rz = tz; } k.rx += (tx - k.rx) * a; k.ry += (ty - k.ry) * a; k.rz += (tz - k.rz) * a; k.ryaw += angd(tw, k.ryaw) * a; v.g.position.set(k.rx, k.ry, k.rz); v.g.rotation.y = k.ryaw;
@@ -200,6 +211,7 @@ const Game = (() => {
       for (const f of v.fl) { f.visible = k.boost > 0; f.scale.z = .8 + Math.random() * .6; }
       if (k.drift && k.ground && sp > 9) { const c = k.charge > 2.1 ? 0xff5a3c : k.charge > 1.3 ? 0xffc21f : k.charge > .65 ? 0x7fe3ea : 0xeadbd5, e = Math.random() < .5 ? -1 : 1, bx = -Math.sin(k.ryaw), bz = -Math.cos(k.ryaw); W.burst(k.rx + bx * 1.2 - bz * e, k.ry + .25, k.rz + bz * 1.2 + bx * e, 1, c, 2, k.charge > .65 ? .34 : .6, .4, 2); }
       if (k.birds > 0 && k !== me && Math.random() < .3) W.burst(k.rx, k.ry + 2.6, k.rz, 1, 0x8d8aa0, 3, .5, .4, 2, 0); }
+    W.placeMovers(state === 'race' || state === 'done' ? Math.max(0, race - (1 - mix) * TICK) : state === 'count' ? 0 : clock); W.stage.visible = state === 'menu' || state === 'lobby';
     for (const h of haz) if (h.m.userData.f) h.m.userData.f.rotation.y += dt * 22;
     const c = W.camera; let focus;
     if (me && state !== 'menu' && state !== 'lobby') { const k = me, x = k.rx, y = k.ry, z = k.rz, fall = fell(k) && k.mode === 'drive', look = keys.KeyC ? -1 : 1;
@@ -209,8 +221,8 @@ const Game = (() => {
       const yaw = cam.yaw + (state === 'done' || k.fin ? Math.sin(clock * .3) * 1.8 + 2 : 0), sx = Math.sin(yaw) * look, sz = Math.cos(yaw) * look, e = cam.fb, p = T.at(k.s), sg = Math.abs(k.lat) > 5 ? Math.sign(k.lat) * 5 : 0; shake = Math.max(0, shake - dt * 1.4); const q = shake * shake * 2, j = () => (Math.random() - .5) * q;
       const mx3 = (a, b) => a + (b - a) * e; c.position.set(mx3(x - sx * cam.bk, x + p.rx * sg - p.tx * 1.5) + j(), mx3(cam.y, k.gy + 9) + j(), mx3(z - sz * cam.bk, z + p.rz * sg - p.tz * 1.5) + j()); c.lookAt(mx3(x + sx * 4, x), y + 1.5, mx3(z + sz * 4, z));
       const f = 66 + (k.boost > 0 ? 12 : 0) + Math.hypot(k.vx, k.vz) * .16 + (c.aspect < 1 ? 14 : 0); cam.f += (f - cam.f) * Math.min(1, dt * 5); focus = k.v.g.position; }
-    else if (pv && !$('garage').hidden) { const P = pv.g.position, a = clock * .35, cx = P.x + Math.sin(a) * 8.6, cz = P.z + Math.cos(a) * 8.6, fx = P.x - cx, fz = P.z - cz, l = Math.hypot(fx, fz), wide = c.aspect >= 1; c.position.set(cx, P.y + 2.6, cz); c.lookAt(P.x - (wide ? -fz / l * 3.4 : 0), P.y + (wide ? .9 : -2.2), P.z - (wide ? fx / l * 3.4 : 0)); cam.f = wide ? 52 : 64; focus = P; }
-    else { menuS += dt * 9; const p = T.pos(menuS, -9), q = T.pos(menuS + 46, 6); c.position.set(p.x, cam.my = (cam.my || p.y + 15) + (p.y + 15 - (cam.my || p.y + 15)) * Math.min(1, dt * .8), p.z); c.lookAt(q.x, q.y - 2, q.z); cam.f = c.aspect < 1 ? 80 : 62; focus = q; }
+    else { if (!pv) preview(); const sh = T.def.show, P = W.stage.position, gar = !$('garage').hidden, wide = c.aspect >= 1, a = sh.cam + Math.sin(clock * .13) * .14, q = (gar ? 8 : 9.6) + (wide ? 0 : 4), cx = P.x + Math.sin(a) * q, cz = P.z + Math.cos(a) * q, fx = P.x - cx, fz = P.z - cz, l = Math.hypot(fx, fz), off = wide ? (gar ? 3.2 : .7) : 0, up = wide ? (gar ? 1 : 2.35) : (gar ? -2.6 : -.6);
+      pv.g.rotation.y = sh.cam - .7 + clock * .35; for (const w of pv.w) w.userData.i.rotation.x += dt * 2; c.position.set(cx, P.y + sh.lift, cz); c.lookAt(P.x + fz / l * off, P.y + up, P.z - fx / l * off); cam.f = wide ? 56 : 66; focus = P; }
     if (Math.abs(c.fov - cam.f) > .05) { c.fov = cam.f; c.updateProjectionMatrix(); }
     W.tick(dt, focus); W.render();
   }
@@ -222,9 +234,10 @@ const Game = (() => {
   function lights(n) { [3, 2, 1].forEach((q, j) => $('l' + j).className = n === 0 ? 'go' : n <= q ? 'on' : ''); }
   function flock() { const b = $('birds'); b.replaceChildren(...Array.from({ length: 26 }, () => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 100 70'); s.innerHTML = '<path d="M50 42C38 14 18 8 2 14c12 6 18 16 24 28 8 14 20 20 32 18 10-2 16-8 18-16l14-2-12-8c-4-8-12-8-16-2C72 18 84 8 98 6 78-2 60 12 50 42z"/><circle cx="77" cy="35" r="2.4" fill="#fff"/>'; const z = 14 + Math.random() * 18; s.style.cssText = `left:${Math.random() * 90}%;top:${Math.random() * 78}%;width:${z}%;animation-delay:${-Math.random() * 1}s;fill:${['#6d6a80', '#8d8aa0', '#514d66'][Math.floor(Math.random() * 3)]}`; return s; })); b.hidden = false; }
   function board() { $('stand').replaceChildren(...karts.map(() => { const li = document.createElement('li'); li.append(document.createElement('i'), document.createElement('span')); return li; })); }
-  const mc = $('map'), mx = mc.getContext('2d'); let mb; { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; T.P.forEach(p => { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); }); const z = 330 / Math.max(b - a, d - c); mb = p => [195 - (p.x - (a + b) / 2) * z, 195 - (p.z - (c + d) / 2) * z]; }
-  const base = document.createElement('canvas'); base.width = base.height = 390; { const g = base.getContext('2d'); g.lineJoin = 'round'; const path = (a, b, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let s = a; s <= b; s += 2) g.lineTo(...mb(T.at(s))); g.stroke(); }; const shape = p => { g.beginPath(); p.forEach(q => g.lineTo(...mb({ x: q[0], z: q[1] }))); g.closePath(); };
-    T.roofs.forEach(r => { shape(r.poly); g.fillStyle = 'rgba(255,241,208,.55)'; g.fill(); g.strokeStyle = 'rgba(51,40,59,.8)'; g.lineWidth = 5; g.stroke(); }); path(0, T.L, 15, 'rgba(51,40,59,.85)'); path(0, T.L, 7, '#fff1d0'); T.gaps.forEach(q => path(q.a, q.b, 9, '#ff5a3c')); g.strokeStyle = '#ffc93c'; g.lineWidth = 7; g.beginPath(); g.moveTo(...mb(T.crane.A)); g.lineTo(...mb(T.crane.B)); g.stroke(); const p = mb(T.at(0)); g.fillStyle = '#ff5a3c'; g.fillRect(p[0] - 16, p[1] - 5, 32, 10); }
+  const mc = $('map'), mx = mc.getContext('2d'), base = document.createElement('canvas'); base.width = base.height = 390; let mb;
+  function mapLines() { { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; T.P.forEach(p => { a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); }); const z = 330 / Math.max(b - a, d - c); mb = p => [195 - (p.x - (a + b) / 2) * z, 195 - (p.z - (c + d) / 2) * z]; }
+  { const g = base.getContext('2d'); g.clearRect(0, 0, 390, 390); g.lineJoin = 'round'; const path = (a, b, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let s = a; s <= b; s += 2) g.lineTo(...mb(T.at(s))); g.stroke(); }; const shape = p => { g.beginPath(); p.forEach(q => g.lineTo(...mb({ x: q[0], z: q[1] }))); g.closePath(); };
+    T.roofs.forEach(r => { shape(r.poly); g.fillStyle = 'rgba(255,241,208,.55)'; g.fill(); g.strokeStyle = 'rgba(51,40,59,.8)'; g.lineWidth = 5; g.stroke(); }); path(0, T.L, 15, 'rgba(51,40,59,.85)'); path(0, T.L, 7, '#fff1d0'); T.gaps.forEach(q => path(q.a, q.b, 9, '#ff5a3c')); g.strokeStyle = '#ffc93c'; g.lineWidth = 7; g.beginPath(); g.moveTo(...mb(T.crane.A)); g.lineTo(...mb(T.crane.B)); g.stroke(); const p = mb(T.at(0)); g.fillStyle = '#ff5a3c'; g.fillRect(p[0] - 16, p[1] - 5, 32, 10); for (const c of T.cross) { const q = mb({ x: c.def.road[0], z: c.def.road[1] }); g.fillStyle = '#7ff0ea'; g.strokeStyle = '#33283b'; g.lineWidth = 4; g.beginPath(); g.arc(q[0], q[1], 9, 0, 7); g.fill(); g.stroke(); } } }
   function hud(dt) {
     if (!me || !busy()) return; const o = order(), r = o.indexOf(me); set('pos', ORD[r]); set('lap', 'Lap ' + clamp(Math.floor(me.prog / T.L) + 1, 1, LAPS) + ' of ' + LAPS); set('clock', time(me.fin || race)); set('speed', String(Math.round(Math.hypot(me.vx, me.vz) * 3.1)));
     o.forEach((k, i) => { const li = $('stand').children[i]; if (!li) return; const n = k.name; if (li.lastChild.textContent !== n) li.lastChild.textContent = n; li.firstChild.style.background = hex(k.ci); li.className = k === me ? 'me' : ''; });
@@ -239,27 +252,36 @@ const Game = (() => {
   // ---------- screens ----------
   function show(id) { for (const s of ['menu', 'lobby', 'hud', 'results', 'pause', 'how', 'garage']) $(s).hidden = s !== id; document.body.dataset.s = id; if (id !== 'hud') { Sound.engine(0, 0, false); $('birds').hidden = true; } for (const q in keys) keys[q] = 0; touch.l = touch.r = touch.drift = touch.brake = 0; }
   function say(s) { $('msg').textContent = s || ''; }
-  function onLobby() { if (busy() && state !== 'done') return; if (state === 'done' && !$('results').hidden) return lobbyDraw(); state = 'lobby'; if (karts.length) clear(); show('lobby'); lobbyDraw(); }
-  function lobbyDraw() { const host = Net.mode === 'host', n = Net.players.length; $('ltitle').textContent = Net.pub ? 'Public race' : 'Room ' + Net.code; $('lhint').textContent = Net.pub ? (Net.left ? `Starting in ${Net.left} seconds` : 'Looking for racers. You can start with bots any time') : 'Friends pick "Join" on the menu and type this code'; $('copy').hidden = Net.pub;
+  function onLobby() { if (busy() && state !== 'done') return; if (state === 'done' && !$('results').hidden && !Net.voting) return lobbyDraw(); state = 'lobby'; if (karts.length) clear(); show('lobby'); lobbyDraw(); }
+  function lobbyDraw() { const host = Net.mode === 'host', n = Net.players.length, v = Net.voting; $('ltitle').textContent = v ? (v.win ? Maps.get(v.win).name + ' wins' : 'Vote for a city') : Net.pub ? 'Public race' : 'Room ' + Net.code; $('lhint').textContent = v ? (v.win ? 'Get ready to race' : 'The city with the most votes gets raced') : Net.pub ? (Net.left ? `Voting starts in ${Net.left} seconds` : 'Looking for racers. You can start with bots any time') : 'Friends pick "Join" on the menu and type this code'; $('copy').hidden = Net.pub;
+    $('timer').hidden = !v || !!v.win; if (v) { $('timer').textContent = v.left; $('timer').style.setProperty('--k', v.left / 10); } $('voting').hidden = !v; if (v) posters('voting', v.opts, { on: v.mine, counts: v.counts, win: v.win, lock: !!v.win, pick: id => Net.vote(id) });
+    $('roommap').hidden = Net.pub; if (!Net.pub) { posters('roommap', Maps.ids, { on: Net.map, lock: !host || Net.locked, pick: id => Net.setMap(id) }); }
     $('seats').replaceChildren(...Array.from({ length: 6 }, (_, i) => { const p = Net.players[i], li = document.createElement('li'), d = document.createElement('i'), s = document.createElement('span'); if (p) { d.style.background = hex(clamp(p.ci | 0, 0, 5)); s.textContent = Net.clean(p.name) + (i === Net.me ? ' (you)' : i === 0 ? ' (host)' : ''); } else { li.className = 'bot'; s.textContent = 'Bot'; } li.append(d, s); return li; }));
-    $('go').hidden = !host; $('go').textContent = n < 2 ? 'Start with bots' : 'Start the race'; $('waiting').hidden = host; }
+    $('go').hidden = !host || !!v || Net.locked; $('go').textContent = n < 2 ? 'Start with bots' : 'Start the race'; $('waiting').hidden = host || Net.pub; $('waiting').textContent = 'The host picks the city and starts the race.'; }
   let pv = null;
-  function preview() { if (pv) W.scene.remove(pv.g); pv = W.kart(profile.ci, '', profile.build); const p = T.pos(16, 0); pv.g.position.set(p.x, p.y, p.z); pv.g.rotation.y = p.yaw; }
+  function unpreview() { if (pv) { W.scene.remove(pv.g); pv = null; } }
+  function preview() { unpreview(); pv = W.kart(profile.ci, '', profile.build); const p = W.stage.position; pv.g.position.set(p.x, p.y + .39, p.z); }
   function garage() { const b = profile.build, st = Parts.stats(b);
     $('parts').replaceChildren(...Parts.KINDS.map(k => { const d = document.createElement('div'), h = document.createElement('h3'), row = document.createElement('div'); h.textContent = Parts.NAMES[k]; row.className = 'opts'; d.className = 'kind';
       row.append(...Parts.LIST[k].map(([id, name]) => { const x = document.createElement('button'); x.type = 'button'; x.textContent = name; x.setAttribute('aria-pressed', b[k] === id); x.onclick = () => { profile.build[k] = id; save(); preview(); garage(); }; return x; })); d.append(h, row); return d; }));
     $('perks').replaceChildren(...Parts.KINDS.map(k => { const p = Parts.find(k, b[k]), li = document.createElement('li'), n = document.createElement('b'); n.textContent = p[1] + ': '; li.append(n, p[2]); return li; }));
     $('bars').replaceChildren(...Parts.bars(st).map(([n, v]) => { const li = document.createElement('li'), a = document.createElement('span'), t = document.createElement('i'), f = document.createElement('i'); a.textContent = n; t.className = 'track'; f.style.width = v * 10 + '%'; t.append(f); li.append(a, t); return li; })); }
-  function openGarage() { prof(); show('garage'); preview(); garage(); }
-  function closeGarage() { if (pv) { W.scene.remove(pv.g); pv = null; } $('kartline').textContent = Parts.label(profile.build); show('menu'); }
-  function toMenu() { Net.leave(); clear(); state = 'menu'; paused = false; say(''); show('menu'); }
+  function openGarage() { prof(); show('garage'); garage(); }
+  function closeGarage() { $('kartline').textContent = Parts.label(profile.build); show('menu'); }
+  function toMenu() { Net.leave(); clear(); state = 'menu'; paused = false; say(''); show('menu'); withMap(mapId, () => { }); }
+  // ---------- map posters: menu, room and vote all use the same cards ----------
+  function posters(box, ids, o) { const el = $(box); if (el.dataset.k !== ids.join()) { el.dataset.k = ids.join(); el.replaceChildren(...ids.map(id => { const m = Maps.get(id), b = document.createElement('button'), n = document.createElement('b'), t = document.createElement('small'), c = document.createElement('em'); b.type = 'button'; b.className = 'poster'; b.innerHTML = Posters[id]; n.textContent = m.name; t.textContent = m.tag; b.append(n, t, c); b.onclick = () => o.pick(id); return b; })); }
+    [...el.children].forEach((b, i) => { const id = ids[i]; b.setAttribute('aria-pressed', id === o.on); b.classList.toggle('win', !!o.win && o.win === id); b.classList.toggle('lost', !!o.win && o.win !== id); b.disabled = !!o.lock; const e = b.querySelector('em'), n = o.counts ? o.counts[i] : 0; e.hidden = !o.counts; e.textContent = n === 1 ? '1 vote' : n + ' votes'; }); }
+  function menuMaps() { posters('maps', Maps.ids, { on: mapId, pick: id => { if (id === mapId && T.def.id === id) return; mapId = profile.map = id; save(); menuMaps(); withMap(id, () => { }); } }); $('where').textContent = Maps.get(mapId).name; }
+  function load(id, done) { state = 'lobby'; withMap(id, done); }
   async function net(fn) { if ($('menu').classList.contains('busy')) return; prof(); $('menu').classList.add('busy'); $('cancel').hidden = false; say('Connecting'); try { await fn(); say(''); } catch (e) { if (e.message !== 'cancelled') say(/^(network|server-error|socket)/.test(e.type || '') ? 'Could not reach the online service. Some school or work wifi blocks it.' : e.message || 'Could not connect. Try again.'); } $('menu').classList.remove('busy'); $('cancel').hidden = true; }
   function prof() { profile.name = Net.clean($('name').value || 'Racer'); save(); }
   function pause(v) { if (!busy() || state === 'done') return; paused = v && !online; $('restart').hidden = online; $('ptitle').textContent = online ? 'Race menu' : 'Paused'; $('pause').hidden = !v; if (v) Sound.engine(0, 0, false); }
   function boot() {
+    Gfx.init($('view')); useMap(mapId); menuMaps();
     $('name').value = profile.name === 'Racer' ? '' : profile.name; $('colors').replaceChildren(...W.COLORS.map((_, i) => { const b = document.createElement('button'); b.type = 'button'; b.style.background = hex(i); b.setAttribute('aria-label', ['Red', 'Yellow', 'Teal', 'Blue', 'Pink', 'Green'][i] + ' kart'); b.setAttribute('aria-pressed', i === profile.ci); b.onclick = () => { profile.ci = i; save(); if (pv) preview(); [...$('colors').children].forEach((c, j) => c.setAttribute('aria-pressed', j === i)); }; return b; }));
     if (Net.blocked()) { $('online').hidden = true; $('offline').hidden = false; }
-    const solo = () => { prof(); online = false; start([{ name: profile.name, ci: profile.ci, build: profile.build }], 0); };
+    const solo = () => { prof(); online = false; start([{ name: profile.name, ci: profile.ci, build: profile.build }], 0, mapId); };
     $('solo').onclick = solo; $('quick').onclick = () => net(() => Net.quick(profile)); $('create').onclick = () => net(() => Net.create(profile)); $('joinf').onsubmit = e => { e.preventDefault(); const c = $('code').value.trim(); if (c.length !== 4) return say('Room codes are 4 letters or numbers.'); net(() => Net.joinCode(profile, c)); }; $('cancel').onclick = () => { Net.leave(); say(''); };
     $('go').onclick = () => Net.start(); $('leave').onclick = toMenu; $('copy').onclick = async () => { try { await navigator.clipboard.writeText(Net.code); $('copy').textContent = 'Copied'; } catch (e) { $('copy').textContent = Net.code; } setTimeout(() => $('copy').textContent = 'Copy code', 1500); };
     $('again').onclick = () => { if (online && Net.mode !== 'off') { state = 'lobby'; clear(); show('lobby'); lobbyDraw(); } else solo(); }; $('quit').onclick = $('pquit').onclick = toMenu; $('resume').onclick = () => pause(false); $('respawn').onclick = () => { pause(false); if (state === 'race' && me && me.mode === 'drive' && !me.fin) rescue(me); }; $('restart').onclick = solo; $('pbtn').onclick = () => pause(true);
@@ -267,11 +289,11 @@ const Game = (() => {
     addEventListener('pointerdown', () => Sound.wake()); addEventListener('keydown', e => { Sound.wake(); if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; if (busy() && state !== 'done') { if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat && (e.code === 'KeyE' || e.code === 'Enter') && me && !me.fin && $('pause').hidden) { e.preventDefault(); useItem(me); } if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) pause($('pause').hidden); if (!e.repeat && e.code === 'KeyR' && state === 'race' && me && me.mode === 'drive' && !me.fin && $('pause').hidden) rescue(me); } keys[e.code] = 1; }); addEventListener('keyup', e => { keys[e.code] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
     if (matchMedia('(pointer:coarse)').matches) { touch.on = true; document.body.classList.add('touch'); } for (const [id, k] of [['tl', 'l'], ['tr', 'r'], ['td', 'drift'], ['tb', 'brake']]) { const b = $(id); b.onpointerdown = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { } touch[k] = 1; }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => touch[k] = 0; } $('item').onpointerdown = e => { e.preventDefault(); if (me && !me.fin) useItem(me); }; document.addEventListener('contextmenu', e => { if (busy()) e.preventDefault(); });
     addEventListener('visibilitychange', () => { if (document.hidden && !online && state === 'race') pause(true); });
-    W.init($('view')); show('menu'); $('load').remove(); if (!window.RK_MANUAL) loop();
+    show('menu'); $('load').remove(); if (!window.RK_MANUAL) loop();
   }
   let last = 0, acc = 0, slow = 0, frames = 0;
   const TICK = 1 / 120, run = (dt) => { acc += Math.min(dt, .25); let n = 0; while (acc >= TICK && n++ < 32) { if (!paused) step(TICK); acc -= TICK; } if (acc >= TICK) acc = 0; };
-  function loop() { const f = t => { requestAnimationFrame(f); const dt = Math.min(.25, (t - last) / 1000 || .016); last = t; run(dt); view(Math.min(dt, .05), acc / TICK); hud(dt); frames++; if (dt > .021 && dt < .2) slow++; if (frames >= 60) { if (slow > 30) W.slower(); frames = slow = 0; } }; requestAnimationFrame(f);
+  function loop() { const f = t => { requestAnimationFrame(f); const dt = Math.min(.25, (t - last) / 1000 || .016); last = t; run(dt); view(Math.min(dt, .05), acc / TICK); hud(dt); frames++; if (dt > .021 && dt < .2) slow++; if (frames >= 60) { if (slow > 30) Gfx.slower(); frames = slow = 0; } }; requestAnimationFrame(f);
     try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)']))); let h = 0; w.onmessage = () => { const n = performance.now(); if (document.hidden && online) run((n - h) / 1000); h = n; }; } catch (e) { } }   // keeps an online race running while the tab is hidden
-  return { boot, start, step, view, hud, onLobby, onLeft, onState, onEvent, onEnd, onHostLeft, busy, now: () => clock, useItem, emit, input, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, get race() { return race; } };
+  return { boot, load, useMap, start, step, view, hud, onLobby, onLeft, onState, onEvent, onEnd, onHostLeft, busy, now: () => clock, useItem, emit, input, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, get race() { return race; } };
 })();

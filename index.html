@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Rooftop Karting</title>
-<meta name="claude:search" content="Rooftop Karting is a 3D go-kart racing game set on city rooftops above the clouds at sunset. Six karts race three laps, jump gaps between buildings, drift, and use items such as a leaf blower, grappling hook and pigeon swarm. Falling off drops you into the clouds and a drone brings you back. A kart racer in a browser, similar in style to arcade kart games.">
+<meta name="claude:search" content="Rooftop Karting is a 3D go-kart racing game set on city rooftops above the clouds. There are four maps: a sunset city, a neon Hong Kong night, foggy San Francisco and daytime New York, each with a shortcut and moving hazards such as a dragon, cable cars or a subway train. Six karts race three laps, jump gaps between buildings, drift, and use items such as a leaf blower, grappling hook and pigeon swarm. Falling off drops you into the clouds and a drone brings you back. A kart racer in a browser, similar in style to arcade kart games.">
 <meta name="theme-color" content="#f6a87c">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito+Sans:wght@600;800&display=swap">
 <style>
@@ -20,23 +20,38 @@ button.hot{background:var(--coral);color:#fff}button.sun{background:var(--sun)}b
 <div id="load" class="d" style="position:fixed;inset:0;display:grid;place-items:center;font-size:32px;background:#f6a87c;color:#33283b;text-align:center"><span>Building the city</span></div>
 
 <style>
-#menu{display:grid;align-content:safe end;justify-items:start;gap:16px;background:linear-gradient(90deg,#33283be0,#33283b99 38%,#33283b00 68%)}
-#menu h1{font-size:clamp(58px,10vw,124px);line-height:.84;color:var(--cream);text-shadow:0 7px 0 var(--coral),0 12px 0 #33283b66}
-#menu .p{width:min(430px,100%);display:grid;gap:12px}#menu .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-#colors{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}#colors button{padding:0;min-height:44px;box-shadow:inset 0 -6px 0 #0003}#colors [aria-pressed=true]{outline:4px solid var(--cream);outline-offset:2px}
-#solo{font-size:25px;min-height:58px}#garageb{min-height:58px;font-size:23px}#menu .row:has(#solo){grid-template-columns:1.6fr 1fr}#kartline{margin-top:-4px;font-size:14px;color:#ffe2a0}#joinf{display:grid;grid-template-columns:1fr auto;gap:12px}#code{text-transform:uppercase;text-align:center;font:26px "Lilita One",Impact,sans-serif}#code::placeholder{color:#33283b99;font-size:18px;text-transform:none}
-#msg{min-height:24px;color:#ffe2a0}#menu.busy .p button:not(#cancel){opacity:.5;pointer-events:none}#foot{display:flex;flex-wrap:wrap;gap:4px;margin-left:-12px}label{font-weight:800}
-@media(max-width:700px){#menu{background:linear-gradient(0deg,#33283bee 45%,#33283b55)}}@media(max-height:660px) and (min-width:700px){#menu h1{font-size:64px}#menu h1 br{display:none}#menu{gap:10px}#menu .p{gap:8px}#solo{min-height:48px;font-size:22px}}
+#menu{display:grid;grid-template:"a b" 1fr "m m" auto/minmax(0,400px) minmax(0,310px);justify-content:space-between;gap:18px 24px;background:linear-gradient(90deg,#241a2ef2,#241a2ea8 26%,#241a2e00 46%,#241a2e00 66%,#241a2e99),linear-gradient(0deg,#241a2ef0,#241a2e00 38%)}
+#menu .a{grid-area:a;align-self:center;display:grid;gap:14px}#menu .b{grid-area:b;align-self:center;display:grid;gap:12px}
+#menu h1{font-size:clamp(54px,7.4vw,108px);line-height:.82;color:var(--cream);text-shadow:0 6px 0 var(--coral),0 11px 0 #0005;transform:rotate(-4deg) skewX(-6deg);transform-origin:0 50%;margin:0 0 18px 6px}#menu h1 span{display:block;padding-left:.5em;color:var(--sun);text-shadow:0 6px 0 #c2361f,0 11px 0 #0005}
+#colors{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}#colors button{padding:0;min-height:44px;box-shadow:inset 0 -6px 0 #0003;transform:skewX(-8deg)}#colors [aria-pressed=true]{outline:4px solid var(--cream);outline-offset:2px}
+#solo{min-height:78px;font-size:34px;line-height:1;transform:skewX(-6deg);border-radius:14px;box-shadow:0 7px 0 #a32c18}#solo:active{transform:skewX(-6deg) translateY(4px);box-shadow:0 3px 0 #a32c18}#solo small{display:block;font:800 15px "Nunito Sans",sans-serif;margin-top:5px;color:#ffe9d2}
+#gar{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}#kartline{font-size:14px;line-height:1.3;color:#ffe2a0}
+#menu .b h2{font-size:28px}#menu .b p{font-size:15px}#online{display:grid;gap:12px}#joinf{display:grid;grid-template-columns:1fr auto;gap:10px}#code{text-transform:uppercase;text-align:center;font:26px "Lilita One",Impact,sans-serif}#code::placeholder{color:#33283b99;font-size:18px;text-transform:none}
+#msg{color:#ffe2a0}#msg:empty{display:none}#menu.busy .a button,#menu.busy #online button,#menu.busy #maps button{opacity:.5;pointer-events:none}#foot{display:flex;flex-wrap:wrap;gap:4px;margin-left:-12px}
+.posters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}#maps{grid-area:m}#voting{grid-template-columns:repeat(3,minmax(0,1fr))}
+.poster{position:relative;display:grid;grid-template:"p" auto "n" auto "t" auto;text-align:left;padding:0 0 10px;background:#33283b;color:var(--cream);border-radius:14px;overflow:hidden;box-shadow:0 0 0 3px #fff1d022,0 6px 0 #0005;transition:transform .18s,box-shadow .18s}
+.poster svg{grid-area:p;display:block;width:100%;height:clamp(74px,15vh,150px);object-fit:cover}.poster b{grid-area:n;font-weight:400;font-size:clamp(17px,1.7vw,23px);line-height:1.1;padding:9px 12px 0}.poster small{grid-area:t;font:600 13px/1.3 "Nunito Sans",sans-serif;padding:3px 12px 0;color:#e8d8c4}
+.poster[aria-pressed=true]{transform:translateY(-8px);box-shadow:0 0 0 5px var(--sun),0 14px 0 #0005}.poster:disabled{cursor:default;filter:none}.poster em{position:absolute;right:8px;top:8px;background:var(--cream);color:var(--ink);font:800 14px "Nunito Sans",sans-serif;border-radius:8px;padding:3px 9px}
+.poster.win{transform:scale(1.05);box-shadow:0 0 0 6px var(--sun),0 0 44px #ffc93c99}.poster.lost{opacity:.4;transform:none}
+#building{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:#241a2eE8;font-size:clamp(30px,6vw,56px);text-align:center;padding:20px}
+@media(max-height:760px) and (min-width:861px){#menu{gap:10px 24px}#menu .a{gap:9px}#menu h1{font-size:62px;margin-bottom:8px}#solo{min-height:60px;font-size:27px}.poster svg{height:clamp(56px,13vh,100px)}#menu .poster small{display:none}#menu .b{gap:9px}}
+@media(max-width:860px){#menu{grid-template:"h" max-content "." minmax(230px,1fr) "a" max-content "m" max-content "b" max-content/minmax(0,1fr);gap:14px;background:linear-gradient(180deg,#241a2ecc,#241a2e00 26%,#241a2e00 34%,#241a2ef2 62%)}#menu .a{display:contents}#menu h1{grid-area:h;font-size:clamp(46px,14vw,80px);margin:8px 0 0 4px}#menu .a>.col{grid-area:a;display:grid;gap:12px}
+#maps{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 6px 12px;margin:0 -6px}#maps .poster{flex:0 0 46%;scroll-snap-align:center}.poster svg{height:84px}#voting,#roommap{gap:9px}#roommap{grid-template-columns:1fr 1fr}#voting .poster small,#roommap .poster small{display:none}#voting .poster b{font-size:15px;padding:7px 8px 0}}
+#menu .a>.col{display:grid;gap:14px}
+@media(max-height:480px) and (max-width:860px){#menu{grid-template:"h h" max-content "a b" max-content "m m" max-content/minmax(0,1fr) minmax(0,1fr)}#menu h1{font-size:40px}#menu .a>.col,#menu .a>.col #solo{align-content:start}#menu .a>.col #solo{order:-1;min-height:58px;font-size:26px}#menu .b{align-self:start}}
 </style>
-<main id="menu" class="scr"><h1>Rooftop <br>Karting</h1><div class="p">
+<main id="menu" class="scr"><div class="a"><h1>Rooftop<span>Karting</span></h1><div class="col">
  <label for="name" style="position:absolute;clip-path:inset(50%)">Your name</label><input id="name" maxlength="12" placeholder="Your name" autocomplete="off" spellcheck="false">
  <div id="colors" role="group" aria-label="Kart colour"></div>
- <div class="row"><button id="solo" class="hot">Race the bots</button><button id="garageb" class="sun">Garage</button></div><p id="kartline"></p>
- <div id="online" style="display:grid;gap:12px"><div class="row"><button id="quick" class="sun">Quick match</button><button id="create">Create a room</button></div>
+ <div id="gar"><button id="garageb" class="sun">Garage</button><p id="kartline"></p></div>
+ <button id="solo" class="hot">Race<small id="where"></small></button></div></div>
+ <div class="b"><h2>Race online</h2><div id="online"><button id="quick" class="sun">Quick match</button><button id="create">Create a room</button>
  <form id="joinf"><input id="code" maxlength="4" placeholder="Room code" aria-label="Room code" autocomplete="off" autocapitalize="characters"><button>Join</button></form></div>
  <p id="offline" hidden>This copy is for racing bots. Online rooms work on the web version.</p>
- <p id="msg" role="status"></p><button id="cancel" hidden>Cancel</button></div>
- <div id="foot"><button id="howb" class="bare">How to play</button><button id="snd" class="bare">Sound on</button></div></main>
+ <p id="msg" role="status"></p><button id="cancel" hidden>Cancel</button>
+ <div id="foot"><button id="howb" class="bare">How to play</button><button id="snd" class="bare">Sound on</button></div></div>
+ <div id="maps" class="posters" role="group" aria-label="City"></div></main>
+<div id="building" class="d" role="status" hidden></div>
 
 <style>.card{margin:auto;width:min(560px,100%);background:#33283bf2;border-radius:18px;padding:26px;display:grid;gap:16px}.mid{display:grid}.card h2{font-size:clamp(34px,7vw,50px);line-height:1.05}.acts{display:flex;flex-wrap:wrap;gap:12px}
 .list{display:grid;gap:6px}.list li{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:9px;background:#ffffff14;font-size:18px}.list i{width:24px;height:24px;border-radius:7px;background:#ffffff30;flex:none}.list .bot{opacity:.6}.list .me{background:var(--cream);color:var(--ink)}.list b{font:22px "Lilita One",Impact,sans-serif;width:20px}.list span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.list em{font-style:normal;font-variant-numeric:tabular-nums}
@@ -48,11 +63,12 @@ button.hot{background:var(--coral);color:#fff}button.sun{background:var(--sun)}b
 @media(max-width:700px){#garage{align-content:end;background:linear-gradient(0deg,#33283bf2 62%,#33283b00)}.gp h2{font-size:34px}#perks{font-size:13px}}
 </style>
 <section id="garage" class="scr" hidden><div class="gp"><h2>Garage</h2><div id="parts" style="display:grid;gap:10px"></div><ul id="perks"></ul><ul id="bars"></ul><div class="acts"><button id="gdone" class="hot">Done</button><button id="grand" class="bare">Random kart</button></div></div></section>
-<section id="lobby" class="scr mid" hidden><div class="card"><h2 id="ltitle"></h2><p id="lhint" role="status"></p><ul id="seats" class="list"></ul><p id="waiting" hidden>Waiting for the host to start.</p><div class="acts"><button id="go" class="hot"></button><button id="copy">Copy code</button><button id="leave" class="bare">Leave</button></div></div></section>
+<style>#lobby{background:#241a2e8c}#lobby .card{width:min(860px,100%)}#lhead{display:flex;justify-content:space-between;align-items:center;gap:16px}#timer{flex:none;width:86px;height:86px;border-radius:50%;display:grid;place-items:center;font-size:42px;color:var(--ink);background:radial-gradient(circle,var(--cream) 58%,#0000 59%),conic-gradient(var(--coral) calc(var(--k,1)*360deg),#ffffff2b 0)}#lobby #seats{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}#lobby .poster svg{height:clamp(70px,14vh,120px)}#roommap .poster small{display:none}</style>
+<section id="lobby" class="scr mid" hidden><div class="card"><div id="lhead"><div><h2 id="ltitle"></h2><p id="lhint" role="status"></p></div><div id="timer" class="d" hidden></div></div><div id="voting" class="posters" hidden></div><div id="roommap" class="posters"></div><ul id="seats" class="list"></ul><p id="waiting" hidden>Waiting for the host to start.</p><div class="acts"><button id="go" class="hot"></button><button id="copy">Copy code</button><button id="leave" class="bare">Leave</button></div></div></section>
 <section id="how" class="scr mid" hidden><div class="card"><h2>How to play</h2>
 <dl><dt>Drive</dt><dd>Arrow keys or WASD</dd><dt>Drift</dt><dd>Hold Shift while turning, let go for a boost. You need it for tight corners</dd><dt>Use item</dt><dd>E or Enter</dd><dt>Look back</dt><dd>C</dd><dt>Call the drone</dt><dd>R, if you are stuck or about to fall</dd><dt>Pause</dt><dd>Esc</dd></dl>
 <p>Build your kart in the Garage. Every part has a perk and a cost.</p><dl><dt>Leaf Blower</dt><dd>Blasts karts ahead sideways</dd><dt>Grappling Hook</dt><dd>Pulls you to the kart ahead, or saves you if you use it while falling</dd><dt>Pigeon Swarm</dt><dd>Covers the leader's view</dd><dt>Wet Paint</dt><dd>Drops a puddle that spins karts out</dd><dt>Umbrella</dt><dd>Hop and glide</dd><dt>Rooftop Fan</dt><dd>Launches whoever hits it</dd></dl>
-<p>Press the gas just before the light turns green for a fast start. The yellow crane skips the round tower, but it has no fences.</p><div class="acts"><button id="howx" class="hot">Got it</button></div></div></section>
+<p>Press the gas just before the light turns green for a fast start. Every city has a shortcut with a yellow sign, but no fences. Watch out for the dragon in Hong Kong, cable cars in San Francisco and the subway in New York.</p><div class="acts"><button id="howx" class="hot">Got it</button></div></div></section>
 
 <style>
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 0 var(--ink),0 0 8px #33283b99}#hud button,#item{pointer-events:auto}#hud>*{position:absolute}
@@ -87,12 +103,18 @@ button.hot{background:var(--coral);color:#fff}button.sun{background:var(--sun)}b
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
+// Poster art for each city
+const Posters = {
+  sunset: '<svg viewBox="0 0 200 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="120" fill="#f27870"/><rect y="52" width="200" height="68" fill="#f6a87c"/><circle cx="142" cy="58" r="24" fill="#fff2c2"/><path fill="#b4523f" d="M0 58h34v62H0zM40 40h26v80H40z"/><path fill="#8c5487" d="M72 66h24v54H72zM168 46h32v74h-32z"/><path fill="#33366e" d="M100 78h30v42h-30zM18 74h20v46H18z"/><path stroke="#ffc93c" stroke-width="4" fill="none" d="M112 78V22M96 26h58M144 26v18"/><path fill="#ffd4ad" d="M0 104c30-14 50 6 80-4s60-10 120 2v18H0z"/><path fill="#ffe27a" d="M46 48h5v6h-5zM56 48h5v6h-5zM46 62h5v6h-5zM56 76h5v6h-5zM176 56h6v7h-6zM188 56h6v7h-6zM176 72h6v7h-6z"/></svg>',
+  hongkong: '<svg viewBox="0 0 200 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="120" fill="#17183f"/><rect y="50" width="200" height="70" fill="#4b3170"/><path fill="#7ff0ea" opacity=".25" d="M92 30L60 0h14zM92 30l34-30h10z"/><path fill="#33457f" d="M80 120V34l12-16 12 16v86z"/><path stroke="#e8f6ff" stroke-width="2" fill="none" d="M80 34l24 26-24 26 24 26M104 34L80 60l24 26-24 26M80 34l12-16 12 16"/><path fill="#c0667f" d="M110 48h20v72h-20z"/><path fill="#4f9c8d" d="M136 30h18v90h-18z"/><path fill="#a8443f" d="M160 56h40v64h-40z"/><circle cx="38" cy="66" r="25" fill="none" stroke="#ff7fc8" stroke-width="4"/><path stroke="#ff7fc8" stroke-width="1.5" d="M13 66h50M38 41v50M20 48l36 36M56 48L20 84"/><path fill="#ffd23c" d="M156 40h9v30h-9z"/><path fill="#38e0ff" d="M130 62h8v26h-8z"/><path fill="#2a2352" d="M0 104c40-12 60 4 100-2s60-6 100 2v16H0z"/><path fill="#d8412f" d="M46 104c0-16 6-24 16-28 0 12 2 20 0 28zM64 104c0-10 4-16 11-19v19z"/><path fill="#8a4a3c" d="M42 105h38l-5 7H48z"/></svg>',
+  sanfran: '<svg viewBox="0 0 200 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="120" fill="#9dc3da"/><rect y="46" width="200" height="74" fill="#dbe3e6"/><path fill="#a7b58c" d="M0 78c30-26 60-26 90-4s70 8 110-14v60H0z"/><path stroke="#c4432b" stroke-width="7" d="M52 18v84M128 18v84"/><path stroke="#c4432b" stroke-width="4" fill="none" d="M48 32h8M48 50h8M124 32h8M124 50h8M-4 74C24 70 42 44 52 20c14 40 62 40 76 0 10 26 30 50 76 54"/><path stroke="#c4432b" stroke-width="6" d="M0 80h200"/><path stroke="#c4432b" stroke-width="1.6" d="M66 45v35M78 50v30M90 52v28M102 50v30M114 45v35M36 52v28M20 66v14M144 50v30M160 64v16"/><path fill="#fff" d="M0 92c26-14 44 4 70-4s52-8 74 0 36 2 56-6v38H0z"/><path fill="#e39c9f" d="M146 92l11-14 11 14v28h-22z"/><path fill="#7fa8c9" d="M168 90l11-14 11 14v30h-22z"/><path fill="#fff" d="M151 96h5v9h-5zM159 96h5v9h-5zM173 94h5v9h-5zM181 94h5v9h-5z"/></svg>',
+  newyork: '<svg viewBox="0 0 200 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="200" height="120" fill="#4f9fdf"/><rect y="56" width="200" height="64" fill="#cbe7f4"/><path fill="#b9a184" d="M82 120V62h6V40h6V26h4V6h4v20h4v14h6v22h6v58z"/><path fill="#8a5444" d="M0 66h30v54H0zM126 58h26v62h-26z"/><path fill="#3f74a6" d="M34 44h24v76H34z"/><path fill="#2f3440" d="M158 36h22v84h-22z"/><path fill="#a8483a" d="M182 64h18v56h-18z"/><path fill="#ffc93c" d="M161 44h16v14h-16z"/><path fill="#ff2f6d" d="M161 62h16v20h-16z"/><path fill="#7fc0a8" d="M66 120l3-30h7l3 30zM69 90v-8h6v8zM66 88l-4-16h3l5 14z"/><circle cx="72" cy="79" r="3.6" fill="#7fc0a8"/><circle cx="63.500" cy="70" r="3" fill="#ffc93c"/><path fill="#7a5a3c" d="M6 52h14v12H6zM5 52l8-7 8 7z"/><path fill="#fff" d="M0 108c30-12 60 4 96-2s70-8 104 0v14H0z"/></svg>' };
 // Fonts first (they are painted onto the signs), then the game files in order.
 { const fail = m => { const l = document.getElementById('load'); if (l) { l.style.zIndex = 9; l.style.padding = '24px'; l.firstElementChild.textContent = m; } };
   const add = f => new Promise((ok, no) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = () => no(Error('Could not load ' + f)); document.body.append(s); });
   (async () => { await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
     if (!window.THREE) return fail('Could not load the 3D engine. Refresh to try again.');
-    for (const f of ['parts.js', 'track.js', 'world.js', 'audio.js', 'net.js', 'game.js']) await add(f);
+    for (const f of ['parts.js', 'maps.js', 'track.js', 'cities.js', 'world.js', 'audio.js', 'net.js', 'game.js']) await add(f);
     try { Game.boot(); } catch (e) { console.error(e); fail(/WebGL/.test(e.message) ? 'This browser has 3D graphics turned off. Turn on hardware acceleration in its settings, or try another browser.' : 'Something went wrong starting the game. Refresh to try again.'); }
   })().catch(e => fail(e.message)); }
 </script>
