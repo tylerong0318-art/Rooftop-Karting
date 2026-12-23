@@ -25,5 +25,5 @@ const Parts = (() => {
   const random = () => { const o = {}; for (const k of KINDS) o[k] = LIST[k][Math.floor(Math.random() * 4)][0]; return o; };
   // Bars out of 10, for the garage
   const bars = s => [['Speed', 5 + (s.top - 1) * 55], ['Acceleration', 5 + (s.acc - 1) * 13], ['Handling', 5 + (s.turn * s.grip - 1) * 18], ['Drift', 5 + (s.drift - 1) * 9], ['Weight', 5 + (s.mass - 1) * 5]].map(([n, v]) => [n, Math.max(1, Math.min(10, v))]);
-  return { LIST, KINDS, NAMES, find, clean, stats, random, bars, label: b => KINDS.map(k => find(k, clean(b)[k])[1]).join(' · ') };
+  return { LIST, KINDS, NAMES, find, clean, stats, random, bars, label: b => KINDS.map(k => find(k, clean(b)[k])[1]).join(', ') };
 })();
