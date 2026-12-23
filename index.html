@@ -54,7 +54,7 @@ button.hot{background:var(--coral);color:#fff}button.sun{background:var(--sun)}b
  <form id="joinf"><input id="code" maxlength="4" placeholder="Room code" aria-label="Room code" autocomplete="off" autocapitalize="characters"><button>Join</button></form></div>
  <p id="offline" hidden>This copy is for racing bots. Online rooms work on the web version.</p>
  <p id="msg" role="status"></p><button id="cancel" hidden>Cancel</button>
- <div id="foot"><button id="howb" class="bare">How to play</button><button id="snd" class="bare">Sound on</button></div></div>
+ <div id="foot"><button id="howb" class="bare">How to play</button><button id="snd" class="bare">Sound on</button><button id="gfx" class="bare">Graphics: Auto</button></div></div>
  <div id="maps" class="posters" role="group" aria-label="City"></div></main>
 <div id="building" role="status" hidden><div id="bart"></div><div id="btxt"><div id="bname" class="d"></div><p id="btag"></p><div class="ride"><i></i><b><svg viewBox="0 0 62 34" aria-hidden="true"><path fill="#ff5a3c" d="M6 18h12l6-6h12l6 6h14l3 8H4z"/><circle cx="27" cy="7" r="7" fill="#ff5a3c"/><path fill="#33283b" d="M27 4h8v5h-8zM3 8h12v4H8v7H5z"/><g fill="#33283b"><circle cx="14" cy="26" r="7.500"/><circle cx="48" cy="26" r="7.500"/></g><g fill="#fff1d0"><circle cx="14" cy="26" r="3"/><circle cx="48" cy="26" r="3"/></g></svg></b></div><p id="btip"></p></div></div>
 
@@ -73,7 +73,7 @@ button.hot{background:var(--coral);color:#fff}button.sun{background:var(--sun)}b
 <section id="how" class="scr mid" hidden><div class="card"><h2>How to play</h2>
 <dl><dt>Drive</dt><dd>Arrow keys or WASD</dd><dt>Drift</dt><dd>Hold Shift while turning, let go for a boost. You need it for tight corners</dd><dt>Use item</dt><dd>E or Enter</dd><dt>Look back</dt><dd>C</dd><dt>Call the drone</dt><dd>R, if you are stuck or about to fall</dd><dt>Pause</dt><dd>Esc</dd></dl>
 <p>Build your kart in the Garage. Every part has a perk and a cost.</p><dl><dt>Leaf Blower</dt><dd>A three second speed boost</dd><dt>Grappling Hook</dt><dd>Pulls you to the kart ahead, or saves you if you use it while falling</dd><dt>Pigeon Swarm</dt><dd>Covers the leader's view</dd><dt>Wet Paint</dt><dd>Drops a puddle that spins karts out</dd><dt>Umbrella</dt><dd>Hop and glide</dd><dt>Street Fan</dt><dd>Launches whoever hits it</dd></dl>
-<p>Press the gas just before the light turns green for a fast start. Every city has a shortcut with a yellow sign, but no fences. Watch out for the dragon in Hong Kong, sea lions in San Francisco and wet landings under the jumps.</p><div class="acts"><button id="howx" class="hot">Got it</button></div></div></section>
+<p>If the game runs slowly, set Graphics to Low on the main menu or while paused. Auto lowers the quality by itself when it needs to.</p><p>Press the gas just before the light turns green for a fast start. Every city has a shortcut with a yellow sign, but no fences. Watch out for the dragon in Hong Kong, sea lions in San Francisco and wet landings under the jumps.</p><div class="acts"><button id="howx" class="hot">Got it</button></div></div></section>
 
 <style>
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 0 var(--ink),0 0 8px #33283b99}#hud button,#item{pointer-events:auto}#hud>*{position:absolute}
@@ -94,7 +94,7 @@ button.hot{background:var(--coral);color:#fff}button.sun{background:var(--sun)}b
 <div id="item"><svg id="icon" viewBox="0 0 64 64" aria-hidden="true"></svg><span id="iname" class="d"></span></div><div id="dash"><span id="speed" class="d">0</span> <small>km/h</small></div><div id="bar"><div id="charge"></div></div>
 <div id="toast" class="d" role="status"></div><div id="wrong" class="d" hidden>Wrong way</div><div id="lights" hidden><i id="l0"></i><i id="l1"></i><i id="l2"></i></div><button id="pbtn">Menu</button>
 <button id="tl" class="t" aria-label="Steer left">Left</button><button id="tr" class="t" aria-label="Steer right">Right</button><button id="tb" class="t">Brake</button><button id="td" class="t">Drift</button></section>
-<section id="pause" class="scr mid" hidden style="background:#33283b66"><div class="card" style="width:min(400px,100%)"><h2 id="ptitle">Paused</h2><button id="resume" class="hot">Keep racing</button><button id="respawn">Call the drone</button><button id="restart">Restart</button><button id="pquit" class="bare">Quit to menu</button></div></section>
+<section id="pause" class="scr mid" hidden style="background:#33283b66"><div class="card" style="width:min(400px,100%)"><h2 id="ptitle">Paused</h2><button id="resume" class="hot">Keep racing</button><button id="respawn">Call the drone</button><button id="restart">Restart</button><button id="pgfx">Graphics: Auto</button><button id="pquit" class="bare">Quit to menu</button></div></section>
 <section id="results" class="scr mid" hidden><div class="card"><h2 id="place"></h2><ol id="rows" class="list"></ol><p id="best"></p><div class="acts"><button id="again" class="hot"></button><button id="quit" class="bare">Main menu</button></div></div></section>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>

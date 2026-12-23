@@ -94,7 +94,7 @@ function makeTrack(def) {
   const pane = (s, lat) => s < glass.a || s >= glass.b || Math.abs(lat) >= glass.hw ? -1 : Math.floor((s - glass.a) / glass.len) * 2 + (lat > 0 ? 1 : 0);
   function ground(x, z) {
     const n = nearest(x, z), sec = secAt(n.s), o = { on: false, y: 0, s: n.s, lat: n.lat, sec, crane: false, pane: -1, edge: 0 }, r = roofAt(x, z);
-    if (r >= 0) { o.pane = r === glass.r ? pane(n.s, n.lat) : -1; if (o.pane >= 0 && glass.crack[o.pane] >= 3) return o; o.on = true; o.edge = edge(roofs[r], x, z); o.y = (roofs[r].path ? roofs[r].yAt(n.s) : roofs[r].h) + ramp(n.s) * Math.max(0, Math.min(1, (RW - Math.abs(n.lat)) / 1.6)); return o; }
+    if (r >= 0) { o.pane = r === glass.r ? pane(n.s, n.lat) : -1; o.on = true; o.edge = edge(roofs[r], x, z); o.y = (roofs[r].path ? roofs[r].yAt(n.s) : roofs[r].h) + ramp(n.s) * Math.max(0, Math.min(1, (RW - Math.abs(n.lat)) / 1.6)); return o; }
     if (sec.type === 'bridge' && Math.abs(n.lat) <= sec.hw) { o.on = true; o.edge = sec.hw - Math.abs(n.lat); o.y = at(n.s).y; return o; }
     const dx = x - A.x, dz = z - A.z, al = dx * crane.dx + dz * crane.dz, la = dx * -crane.dz + dz * crane.dx;
     if (al > 0 && al < crane.len && Math.abs(la) < crane.wide(al)) { o.on = o.crane = true; o.y = crane.at(al); }
@@ -106,8 +106,8 @@ function makeTrack(def) {
   const boxes = []; def.boxes.forEach(q => { const s = where(q); for (let j = 0; j < 4; j++) boxes.push({ s, lat: (j - 1.5) * 4.2, until: 0 }); });
   // Speed pads: before a jump, but only where the road stays straight afterwards. Any that would throw you into a bend move to a straight instead.
   const bend = (s, a, b) => { const o = at(s + a); let m = 0; for (let d = a; d <= b; d += 4) { const c = at(s + d); m = Math.max(m, Math.acos(Math.max(-1, Math.min(1, c.tx * o.tx + c.tz * o.tz)))); } return m; };
-  const pads = gaps.map((g, i) => ({ s: g.a - 14, lat: def.padLat?.[i] || 0 })).filter(q => bend(q.s, -14, 58) < .3 && !(delta(ga, q.s) > 0 && delta(ga, q.s) < 66)), spare = gaps.length - pads.length;
-  for (let k = 0; k < spare; k++) { let best = null, bs = .22; for (let s = 0; s < L; s += 3) { const q = secAt(s); if (q.type !== 'roof' || delta(q.b, s) < 16 || delta(s, q.a) < 8 || slope(s) < -.12 || pads.some(o => Math.abs(delta(o.s, s)) < 60) || boxes.some(o => Math.abs(delta(o.s, s)) < 9) || (delta(ga, s) > -36 && delta(ga, s) < 66) || Math.abs(s < L / 2 ? s : s - L) < 24) continue; const b = bend(s, -10, 72); if (b < bs) { bs = b; best = s; } } if (best == null) break; pads.push({ s: best, lat: 0 }); }
+  const pads = gaps.map((g, i) => ({ s: g.a - 14, lat: def.padLat?.[i] || 0 })).filter(q => bend(q.s, -14, 58) < .3), spare = gaps.length - pads.length;
+  for (let k = 0; k < spare; k++) { let best = null, bs = .22; for (let s = 0; s < L; s += 3) { const q = secAt(s); if (q.type !== 'roof' || delta(q.b, s) < 16 || delta(s, q.a) < 8 || slope(s) < -.12 || pads.some(o => Math.abs(delta(o.s, s)) < 60) || boxes.some(o => Math.abs(delta(o.s, s)) < 9) || Math.abs(delta(s, ga + 7)) < 14 || Math.abs(s < L / 2 ? s : s - L) < 24) continue; const b = bend(s, -10, 72); if (b < bs) { bs = b; best = s; } } if (best == null) break; pads.push({ s: best, lat: 0 }); }
 
   // Moving hazards. Each is a solid whose place depends only on the race clock, so every player sees the same thing.
   const solids = [], movers = [], cross = [], T0 = { at, pos, sOf, pt, L, delta, wrap, slope };

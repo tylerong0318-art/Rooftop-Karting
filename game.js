@@ -16,7 +16,7 @@ const Game = (() => {
   let mapId = 'sunset', playMap = 'sunset'; if (Maps.ok(profile.map)) mapId = profile.map;
   function useMap(id) { if (!Maps.ok(id)) id = 'sunset'; if (T && T.def.id === id) return; Gfx.load(id); T = Track; W = World; pv = null; mapLines(); cam.init = false; }
   // Building a city takes a moment, so show what is happening and let the screen paint first.
-  const TIPS = ['Hold Shift in a bend, then let go for a boost. The longer you hold, the bigger it is.', 'A drift keeps charging while you are in the air.', 'The Leaf Blower pushes you along for three seconds. Save it for a straight.', 'Every city has a shortcut. Look for the yellow sign.', 'Missed a jump? The Grappling Hook pulls you back up.', 'Press the gas just before the light turns green for a fast start.', 'Hit the speed pads: they only sit where the road ahead is straight.', 'Climbs slow you down and drops speed you up.', 'Kart parts change how you drive. Try the Garage.'];
+  const TIPS = ['Hold Shift in a bend, then let go for a boost. The longer you hold, the bigger it is.', 'A drift keeps charging while you are in the air.', 'The Leaf Blower pushes you along for three seconds. Save it for a straight.', 'Every city has a shortcut. Look for the yellow sign.', 'Missed a jump? The Grappling Hook pulls you back up.', 'Press the gas just before the light turns green for a fast start.', 'Game running slowly? Set Graphics to Low on the main menu.', 'Hit the speed pads: they only sit where the road ahead is straight.', 'Climbs slow you down and drops speed you up.', 'Kart parts change how you drive. Try the Garage.'];
   let coverAt = 0, tip = Math.floor(Math.random() * TIPS.length);
   function cover(id) { const b = $('building'), m = Maps.get(id); $('bart').innerHTML = Posters[id]; $('bname').textContent = m.name; $('btag').textContent = m.tag; $('btip').textContent = TIPS[tip++ % TIPS.length]; b.hidden = false; b.classList.remove('out'); b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); coverAt = performance.now(); }
   function uncover() { const b = $('building'); if (b.hidden || b.classList.contains('out')) return; b.classList.add('out'); setTimeout(() => { if (b.classList.contains('out')) b.hidden = true; }, 320); }
@@ -43,7 +43,8 @@ const Game = (() => {
   function apply(v, remote) {
     const k = karts[v.i], near = q => me && Math.hypot(q.x - me.x, q.z - me.z) < 45;
     if (v.e === 'box') { const b = T.boxes[v.b]; if (b) { b.until = clock + 5; W.burst(b.x, b.y + 1.5, b.z, 14, 0xffb52e, 6, .5); } }
-    else if (v.e === 'glass') { const g = T.glass; if (!(v.p >= 0 && v.p < 6) || g.crack[v.p] >= 3) return; g.crack[v.p]++; g.until[v.p] = clock + 9; W.glassLook(); const c = T.pos(g.a + (Math.floor(v.p / 2) + .5) * g.len, v.p % 2 ? 2.5 : -2.5); if (g.crack[v.p] === 3) W.burst(c.x, c.y, c.z, 30, 0xbdf0f2, 7, .4, .9, 4, 14); if (near(c)) Sound.play(g.crack[v.p] === 3 ? 'smash' : 'crack'); }
+    else if (v.e === 'glass') { const g = T.glass; if (!(v.p >= 0 && v.p < 6) || g.crack[v.p] >= 2) return;                // cracks are only for show: the glass never breaks
+      g.crack[v.p]++; g.until[v.p] = clock + 9; W.glassLook(); const c = T.pos(g.a + (Math.floor(v.p / 2) + .5) * g.len, v.p % 2 ? 2.5 : -2.5); if (near(c)) Sound.play('crack'); }
     else if (v.e === 'blow') { k.blow = BLOW; if (k.own) k.boost = Math.max(k.boost, BLOW); if (near(k)) { Sound.play('blow'); Sound.play('boost'); } if (k === me) toast('Full blast!'); }   // the leaf blower points backwards and pushes you along
     else if (v.e === 'pull') { const o = karts[v.to]; if (!o) return; W.rope(() => k.v.g.position, () => o.v.g.position, 1.1); if (near(k)) Sound.play('rope'); if (k.own) { k.pull = o; k.pullT = 1.1; } }
     else if (v.e === 'reel') { const q = { x: v.x, y: v.y, z: v.z }; W.rope(() => k.v.g.position, () => q, .7); if (near(k)) Sound.play('rope'); }
@@ -110,7 +111,7 @@ const Game = (() => {
     if (!k.ground) { k.air += dt; k.gyOn = false; if (g.on) k.gy = g.y; } else k.air = 0;
     // progress round the track
     const d = T.delta(g.s, k.s); k.prog += d; k.s = g.s; k.lat = g.lat;
-    if (k.ground && !g.crane && g.pane < 0 && g.edge > 1.4 && Math.abs(g.lat) < 16) { k.safe = g.s; k.safeLat = clamp(g.lat, -4.5, 4.5); }
+    if (k.ground && !g.crane && g.edge > 1.4 && Math.abs(g.lat) < 16) { k.safe = g.s; k.safeLat = clamp(g.lat, -4.5, 4.5); }
     // glass panes
     if (k.ground && g.pane !== k.pane) { k.pane = g.pane; if (g.pane >= 0) emit({ e: 'glass', i: k.i, p: g.pane }); } else if (!k.ground) k.pane = -1;
     if (k.y < CLOUD + 16 && k.y < T.splash(k.x, k.z, k.s)[0] && !g.on) { emit({ e: 'poof', i: k.i }); rescue(k); return; }
@@ -149,7 +150,7 @@ const Game = (() => {
       if (vn < 0) { k.vx -= nx * vn * 1.4; k.vz -= nz * vn * 1.4; if (vn < -3) { k.boost = k.blow > 0 ? k.blow : 0; k.shove = Math.max(k.shove || 0, .2); if (vn < -9) { k.drift = 0; k.charge = 0; } W.burst(k.x - nx, k.y + .8, k.z - nz, 10, 0xffe27a, 7, .3, .45); if (k === me) { Sound.play(vn < -12 ? 'hit' : 'bump'); shake = Math.max(shake, Math.min(.6, -vn * .025)); } } } }
     return hit;
   }
-  function rescue(k) { const s = T.safe(k.safe), g = T.glass; let lat = T.secAt(s).type === 'bridge' ? clamp(k.safeLat, -2.5, 2.5) : clamp(k.safeLat, -4.5, 4.5); if (s > g.a - 4 && s < g.b + 2) lat = k.safeLat < 0 ? -8.5 : 8.5; k.mode = 'carry'; k.mt = 0; k.to = { ...T.pos(s, lat), s }; k.drift = k.charge = k.boost = k.blow = k.umb = k.spin = k.off = 0; k.pullT = 0; }
+  function rescue(k) { const s = T.safe(k.safe); let lat = T.secAt(s).type === 'bridge' ? clamp(k.safeLat, -2.5, 2.5) : clamp(k.safeLat, -4.5, 4.5); k.mode = 'carry'; k.mt = 0; k.to = { ...T.pos(s, lat), s }; k.drift = k.charge = k.boost = k.blow = k.umb = k.spin = k.off = 0; k.pullT = 0; }
   const fell = k => !k.ground && k.y < Math.min(k.gy, T.floor(k.s)) - 1.5;
   function land(k) { k.off = 0; k.px = null; k.mode = 'drive'; k.y = k.to.y; k.gy = k.y; k.vx = k.vy = k.vz = 0; k.ground = true; k.gyOn = false; k.inv = 2; k.boost = 0; k.prog += T.delta(k.to.s, k.s); k.s = k.to.s; k.safe = k.s; k.pane = -1; }
 
@@ -160,7 +161,6 @@ const Game = (() => {
     const cut = shortcut(k, v); if (cut) { if (k.item === 'grapple' && k.roll <= 0 && fell(k) && k.y < Math.min(k.gy, T.floor(k.s)) - 2.6) useItem(k); return cut; }
     const look = 9 + v * .42, s = k.s + look, sec = T.secAt(s), hw = sec.type === 'bridge' ? 6 : 9; let lat = clamp(k.line, -hw + 2.6, hw - 2.6); for (const b of T.bridges) { const d = T.delta(b.a, k.s); if (d > -26 && d < 26) lat = clamp(lat, -2.6, 2.6); }
     for (const g of T.gaps) { const d = T.delta(g.a, k.s); if (d > -14 && d < 32) lat = clamp(lat, -3, 3); }
-    const Gl = T.glass, dg = T.delta(Gl.a, k.s); if (dg < 14 && dg > -20 && (k.dodge || Gl.crack.some(c => c > 1))) lat = k.line > 0 ? 8 : -8;
     if (k.dodge) for (const h of haz) { const d = T.delta(h.s, k.s); if (d > 0 && d < 26 && Math.abs(h.lat - lat) < 3) lat = clamp(h.lat + (h.lat > 0 ? -4 : 4), -hw + 2, hw - 2); }
     const p = T.pos(s, lat), a = Math.atan2(p.x - k.x, p.z - k.z); let st = -angd(a, k.yaw) * 2.8; if (k.birds > 0) st += Math.sin(clock * 5 + k.i) * .35;
     // look out for trains, cable cars and dragons: wait for the train, swerve round the others
@@ -296,6 +296,7 @@ const Game = (() => {
     $('solo').onclick = solo; $('quick').onclick = () => net(() => Net.quick(profile)); $('create').onclick = () => net(() => Net.create(profile)); $('joinf').onsubmit = e => { e.preventDefault(); const c = $('code').value.trim(); if (c.length !== 4) return say('Room codes are 4 letters or numbers.'); net(() => Net.joinCode(profile, c)); }; $('cancel').onclick = () => { Net.leave(); say(''); };
     $('go').onclick = () => Net.start(); $('leave').onclick = toMenu; $('copy').onclick = async () => { try { await navigator.clipboard.writeText(Net.code); $('copy').textContent = 'Copied'; } catch (e) { $('copy').textContent = Net.code; } setTimeout(() => $('copy').textContent = 'Copy code', 1500); };
     $('again').onclick = () => { if (online && Net.mode !== 'off') { state = 'lobby'; clear(); show('lobby'); lobbyDraw(); } else solo(); }; $('quit').onclick = $('pquit').onclick = toMenu; $('resume').onclick = () => pause(false); $('respawn').onclick = () => { pause(false); if (state === 'race' && me && me.mode === 'drive' && !me.fin) rescue(me); }; $('restart').onclick = solo; $('pbtn').onclick = () => pause(true);
+    $('gfx').onclick = $('pgfx').onclick = () => { Gfx.set({ auto: 'high', high: 'low', low: 'auto' }[Gfx.mode]); gfxText(); }; gfxText();
     $('howb').onclick = () => { show('how'); }; $('garageb').onclick = openGarage; $('gdone').onclick = closeGarage; $('grand').onclick = () => { profile.build = Parts.random(); save(); preview(); garage(); }; $('kartline').textContent = Parts.label(profile.build); $('howx').onclick = () => show('menu'); const sb = () => { $('snd').textContent = Sound.on ? 'Sound on' : 'Sound off'; }; $('snd').onclick = () => { Sound.toggle(); sb(); }; sb();
     addEventListener('pointerdown', () => Sound.wake()); addEventListener('keydown', e => { Sound.wake(); if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; if (busy() && state !== 'done') { if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (!e.repeat && (e.code === 'KeyE' || e.code === 'Enter') && me && !me.fin && $('pause').hidden) { e.preventDefault(); useItem(me); } if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) pause($('pause').hidden); if (!e.repeat && e.code === 'KeyR' && state === 'race' && me && me.mode === 'drive' && !me.fin && $('pause').hidden) rescue(me); } keys[e.code] = 1; }); addEventListener('keyup', e => { keys[e.code] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
     if (matchMedia('(pointer:coarse)').matches) { touch.on = true; document.body.classList.add('touch'); } for (const [id, k] of [['tl', 'l'], ['tr', 'r'], ['td', 'drift'], ['tb', 'brake']]) { const b = $(id); b.onpointerdown = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { } touch[k] = 1; }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => touch[k] = 0; } $('item').onpointerdown = e => { e.preventDefault(); if (me && !me.fin) useItem(me); }; document.addEventListener('contextmenu', e => { if (busy()) e.preventDefault(); });
@@ -304,7 +305,8 @@ const Game = (() => {
   }
   let last = 0, acc = 0, slow = 0, frames = 0;
   const TICK = 1 / 120, run = (dt) => { acc += Math.min(dt, .25); let n = 0; while (acc >= TICK && n++ < 32) { if (!paused) step(TICK); acc -= TICK; } if (acc >= TICK) acc = 0; };
-  function loop() { const f = t => { requestAnimationFrame(f); const dt = Math.min(.25, (t - last) / 1000 || .016); last = t; run(dt); view(Math.min(dt, .05), acc / TICK); hud(dt); frames++; if (dt > .021 && dt < .2) slow++; if (frames >= 60) { if (slow > 30) Gfx.slower(); frames = slow = 0; } }; requestAnimationFrame(f);
+  let crawl = 0; const gfxText = () => { const t = 'Graphics: ' + { auto: Gfx.low ? 'Auto (low)' : 'Auto', high: 'High', low: 'Low' }[Gfx.mode]; $('gfx').textContent = $('pgfx').textContent = t; };
+  function loop() { const f = t => { requestAnimationFrame(f); const dt = Math.min(.25, (t - last) / 1000 || .016); last = t; run(dt); view(Math.min(dt, .05), acc / TICK); hud(dt); frames++; if (dt > .021 && dt < .25) slow++; if (dt > .038 && dt < .25) crawl++; if (frames >= 60) { if (slow > 30 && Gfx.slower(crawl > 30)) { gfxText(); toast('Switched to low graphics to keep it smooth'); } frames = slow = crawl = 0; } }; requestAnimationFrame(f);
     try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),33)']))); let h = 0; w.onmessage = () => { const n = performance.now(); if (document.hidden && online) run((n - h) / 1000); h = n; }; } catch (e) { } }   // keeps an online race running while the tab is hidden
   return { boot, load, useMap, start, step, view, hud, onLobby, onLeft, onState, onEvent, onEnd, onHostLeft, busy, now: () => clock, useItem, emit, input, get karts() { return karts; }, get me() { return me; }, get state() { return state; }, get race() { return race; } };
 })();

@@ -13,7 +13,7 @@ const Parts = (() => {
       ['turbo', 'Turbo V8', 'Highest top speed, slow to get going.', { top: 1.07, acc: .84 }],
       ['electric', 'Electric', 'Instant pickup, slightly lower top speed.', { acc: 1.28, top: .96 }],
       ['rocket', 'Rocket', 'Every boost lasts longer and pushes harder.', { boost: 1.35, kick: 1.06, top: .98, acc: .96 }]],
-    extra: [['spoiler', 'Spoiler', 'Blowers, fans and bumps push you around half as much.', { steady: .5 }],
+    extra: [['spoiler', 'Spoiler', 'Fans and bumps push you around half as much.', { steady: .5 }],
       ['magnet', 'Magnet', 'Grabs item boxes from twice as far away.', { magnet: 2 }],
       ['chute', 'Parachute', 'After a fall, the drone brings you back twice as fast.', { drone: .5 }],
       ['charm', 'Lucky Charm', '1 in 3 chance to keep your item after using it.', { keep: .33 }]] };
