@@ -1,6 +1,6 @@
 // Online play. One player hosts, everyone else connects straight to them (WebRTC through PeerJS). No accounts, no game server.
 const Net = (() => {
-  const PRE = 'rooftopkart4-', PUB = 6, MAX = 6, ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const PRE = 'citykartrush1-', PUB = 6, MAX = 6, ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let peer = null, mode = 'off', conns = [], up = null, players = [], me = 0, code = '', pub = false, timer = null, left = 0, token = 0, profile = {}, map = 'sunset', vote = null, locked = false, ready = null;
   const blocked = () => /(^|\.)(claude\.ai|claudeusercontent\.com|claude\.com|anthropic\.com)$/.test(location.hostname) || typeof RTCPeerConnection === 'undefined';
   const lib = () => window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = window.RK_PEERJS || 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = ok; s.onerror = () => no(Error('Could not reach the online service. Check your connection.')); document.head.append(s); });

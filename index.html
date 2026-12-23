@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Rooftop Karting</title>
-<meta name="claude:search" content="Rooftop Karting is a 3D go-kart racing game set on city rooftops above the clouds. There are four maps: a sunset city, a neon Hong Kong night, foggy San Francisco and daytime New York, each with a shortcut and moving hazards such as a dragon, cable cars or a subway train. Six karts race three laps, jump gaps between buildings, drift, and use items such as a leaf blower, grappling hook and pigeon swarm. Falling off drops you into the clouds and a drone brings you back. A kart racer in a browser, similar in style to arcade kart games.">
+<title>City Kart Rush</title>
+<meta name="claude:search" content="City Kart Rush is a 3D go-kart racing game through four cities: a sunset seaside town, a neon Hong Kong night market, the steep streets of San Francisco and downtown New York with a subway tunnel and a park. Six karts race three laps online or against bots, jump canals and roadworks, drift, take shortcuts and use items such as a leaf blower, grappling hook and pigeon swarm. Miss a jump and you land in the water until a drone fishes you out. A kart racer in a browser, similar in style to arcade kart games.">
 <meta name="theme-color" content="#f6a87c">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito+Sans:wght@600;800&display=swap">
 <style>
@@ -16,7 +16,7 @@ button.hot{background:var(--coral);color:#fff}button.sun{background:var(--sun)}b
 .scr{position:fixed;inset:0;overflow:auto;padding:max(20px,env(safe-area-inset-top)) var(--pad) max(20px,env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body data-s="menu">
-<canvas id="view" aria-label="Rooftop race track"></canvas>
+<canvas id="view" aria-label="City race track"></canvas>
 <div id="load" class="d" style="position:fixed;inset:0;display:grid;place-items:center;font-size:32px;background:#f6a87c;color:#33283b;text-align:center"><span>Building the city</span></div>
 
 <style>
@@ -40,7 +40,7 @@ button.hot{background:var(--coral);color:#fff}button.sun{background:var(--sun)}b
 #menu .a>.col{display:grid;gap:14px}
 @media(max-height:480px) and (max-width:860px){#menu{grid-template:"h h" max-content "a b" max-content "m m" max-content/minmax(0,1fr) minmax(0,1fr)}#menu h1{font-size:40px}#menu .a>.col,#menu .a>.col #solo{align-content:start}#menu .a>.col #solo{order:-1;min-height:58px;font-size:26px}#menu .b{align-self:start}}
 </style>
-<main id="menu" class="scr"><div class="a"><h1>Rooftop<span>Karting</span></h1><div class="col">
+<main id="menu" class="scr"><div class="a"><h1>City Kart<span>Rush</span></h1><div class="col">
  <label for="name" style="position:absolute;clip-path:inset(50%)">Your name</label><input id="name" maxlength="12" placeholder="Your name" autocomplete="off" spellcheck="false">
  <div id="colors" role="group" aria-label="Kart colour"></div>
  <div id="gar"><button id="garageb" class="sun">Garage</button><p id="kartline"></p></div>
@@ -67,8 +67,8 @@ button.hot{background:var(--coral);color:#fff}button.sun{background:var(--sun)}b
 <section id="lobby" class="scr mid" hidden><div class="card"><div id="lhead"><div><h2 id="ltitle"></h2><p id="lhint" role="status"></p></div><div id="timer" class="d" hidden></div></div><div id="voting" class="posters" hidden></div><div id="roommap" class="posters"></div><ul id="seats" class="list"></ul><p id="waiting" hidden>Waiting for the host to start.</p><div class="acts"><button id="go" class="hot"></button><button id="copy">Copy code</button><button id="leave" class="bare">Leave</button></div></div></section>
 <section id="how" class="scr mid" hidden><div class="card"><h2>How to play</h2>
 <dl><dt>Drive</dt><dd>Arrow keys or WASD</dd><dt>Drift</dt><dd>Hold Shift while turning, let go for a boost. You need it for tight corners</dd><dt>Use item</dt><dd>E or Enter</dd><dt>Look back</dt><dd>C</dd><dt>Call the drone</dt><dd>R, if you are stuck or about to fall</dd><dt>Pause</dt><dd>Esc</dd></dl>
-<p>Build your kart in the Garage. Every part has a perk and a cost.</p><dl><dt>Leaf Blower</dt><dd>Blasts karts ahead sideways</dd><dt>Grappling Hook</dt><dd>Pulls you to the kart ahead, or saves you if you use it while falling</dd><dt>Pigeon Swarm</dt><dd>Covers the leader's view</dd><dt>Wet Paint</dt><dd>Drops a puddle that spins karts out</dd><dt>Umbrella</dt><dd>Hop and glide</dd><dt>Rooftop Fan</dt><dd>Launches whoever hits it</dd></dl>
-<p>Press the gas just before the light turns green for a fast start. Every city has a shortcut with a yellow sign, but no fences. Watch out for the dragon in Hong Kong, cable cars in San Francisco and the subway in New York.</p><div class="acts"><button id="howx" class="hot">Got it</button></div></div></section>
+<p>Build your kart in the Garage. Every part has a perk and a cost.</p><dl><dt>Leaf Blower</dt><dd>Blasts karts ahead sideways</dd><dt>Grappling Hook</dt><dd>Pulls you to the kart ahead, or saves you if you use it while falling</dd><dt>Pigeon Swarm</dt><dd>Covers the leader's view</dd><dt>Wet Paint</dt><dd>Drops a puddle that spins karts out</dd><dt>Umbrella</dt><dd>Hop and glide</dd><dt>Street Fan</dt><dd>Launches whoever hits it</dd></dl>
+<p>Press the gas just before the light turns green for a fast start. Every city has a shortcut with a yellow sign, but no fences. Watch out for the dragon in Hong Kong, sea lions in San Francisco and wet landings under the jumps.</p><div class="acts"><button id="howx" class="hot">Got it</button></div></div></section>
 
 <style>
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 0 var(--ink),0 0 8px #33283b99}#hud button,#item{pointer-events:auto}#hud>*{position:absolute}
@@ -114,7 +114,7 @@ const Posters = {
   const add = f => new Promise((ok, no) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = () => no(Error('Could not load ' + f)); document.body.append(s); });
   (async () => { await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
     if (!window.THREE) return fail('Could not load the 3D engine. Refresh to try again.');
-    for (const f of ['parts.js', 'maps.js', 'track.js', 'cities.js', 'world.js', 'audio.js', 'net.js', 'game.js']) await add(f);
+    for (const f of ['parts.js', 'maps.js', 'track.js', 'cities.js', 'city-sunset.js', 'city-hongkong.js', 'city-sanfran.js', 'city-newyork.js', 'world.js', 'audio.js', 'net.js', 'game.js']) await add(f);
     try { Game.boot(); } catch (e) { console.error(e); fail(/WebGL/.test(e.message) ? 'This browser has 3D graphics turned off. Turn on hardware acceleration in its settings, or try another browser.' : 'Something went wrong starting the game. Refresh to try again.'); }
   })().catch(e => fail(e.message)); }
 </script>

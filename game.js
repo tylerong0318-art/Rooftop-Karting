@@ -46,7 +46,7 @@ const Game = (() => {
     else if (v.e === 'umb') { k.umb = 3.6; if (near(k)) Sound.play('umb'); W.burst(k.x, k.y + 1, k.z, 12, 0xffffff, 5, .5); if (k.own) { k.vy = Math.max(k.vy, 0) + 8.5; k.y += .2; k.ground = false; k.boost = Math.max(k.boost, .8); } }
     else if (v.e === 'drop') { if (!num(v.x) || !num(v.z) || haz.length > 40) return; const h = { id: String(v.id), type: v.type === 'fan' ? 'fan' : 'paint', x: v.x, y: v.y, z: v.z, s: T.nearest(v.x, v.z).s, lat: T.nearest(v.x, v.z).lat, t: clock + 28, by: v.i, arm: clock + .7 }; h.m = W.hazardMesh(h.type, v.x, v.y, v.z, v.yaw); haz.push(h); if (near(h)) Sound.play('drop'); }
     else if (v.e === 'hit') { const j = haz.findIndex(h => h.id === String(v.id)); if (j < 0) return; const h = haz[j]; W.burst(h.x, h.y + .5, h.z, 20, h.type === 'fan' ? 0xffffff : 0xff4fa0, 6, .6); if (near(h)) Sound.play(h.type === 'fan' ? 'blow' : 'hit'); W.scene.remove(h.m); haz.splice(j, 1); if (k.own) { if (h.type === 'fan') { k.vy = 13 * Math.sqrt(k.st.steady); k.y += .3; k.ground = false; k.spin = .8 * k.st.spin; k.vx *= .75; k.vz *= .75; } else { k.spin = 1.2 * k.st.spin; k.vx *= 1 - .45 * k.st.spin; k.vz *= 1 - .45 * k.st.spin; } k.drift = 0; k.charge = 0; if (k === me) { shake = .6; toast(h.type === 'fan' ? 'Launched by a fan' : 'You hit wet paint'); } } }
-    else if (v.e === 'poof') { W.burst(k.x, CLOUD, k.z, 34, 0xffe3cf, 11, 2.6, 1.2, 9, 9); if (near(k)) Sound.play('poof'); }
+    else if (v.e === 'poof') { const w = T.splash(k.x, k.z, k.s); if (w[1]) { W.burst(k.x, w[0] + .3, k.z, 34, 0xeafaff, 6, 1.1, 1, 13, 17); W.burst(k.x, w[0] + .2, k.z, 16, 0x8fd6ea, 9, 1.8, .8, 4, 12); } else W.burst(k.x, w[0] + .4, k.z, 26, 0xc9a680, 7, 1.6, .9, 5, 9); if (near(k)) Sound.play(w[1] ? 'splash' : 'bump'); if (k === me) toast(w[1] ? 'Splash!' : 'Mind the roadworks'); }
     else if (v.e === 'fin') { if (!k.fin && num(v.at)) { k.fin = v.at; if (!firstFin && !k.bot) firstFin = clock; if (k !== me) toast(k.name + ' finished'); } }
     if (remote && v.e === 'drop') hid++;
   }
@@ -63,7 +63,7 @@ const Game = (() => {
     else if (it === 'pigeons') { const t = r > 0 ? o.find(q => !q.fin && q !== k) : o[1]; if (t) emit({ e: 'birds', i: k.i, to: t.i }); }
     else if (it === 'blower') emit({ e: 'blow', i: k.i, x: k.x, y: k.y, z: k.z, yaw: k.yaw });
     else if (it === 'umbrella') emit({ e: 'umb', i: k.i });
-    else { const x = k.x - Math.sin(k.yaw) * 3.4, z = k.z - Math.cos(k.yaw) * 3.4, g = T.ground(x, z); if (!g.on || k.y > g.y + 2) { if (k === me) toast('Drop it while you are on the roof'); return; } emit({ e: 'drop', i: k.i, id: k.i + '-' + (++hid) + '-' + Math.floor(clock * 10), type: it, x, y: g.y, z, yaw: k.yaw }); }
+    else { const x = k.x - Math.sin(k.yaw) * 3.4, z = k.z - Math.cos(k.yaw) * 3.4, g = T.ground(x, z); if (!g.on || k.y > g.y + 2) { if (k === me) toast('Drop it while you are on the road'); return; } emit({ e: 'drop', i: k.i, id: k.i + '-' + (++hid) + '-' + Math.floor(clock * 10), type: it, x, y: g.y, z, yaw: k.yaw }); }
     if (Math.random() < k.st.keep) { k.roll = .5; if (k === me) toast('Lucky charm: you kept it'); } else k.item = null;
   }
 
@@ -81,8 +81,10 @@ const Game = (() => {
     const turn = k.drift ? k.drift * 1.35 + k.steer * 1.0 : k.steer * (k.bot || k.fin ? 2.15 : clamp(1.95 - vf * .034, .85, 1.7) * k.st.turn * k.st.grip);
     k.yaw -= turn * clamp(vf / 9, -1, 1) * (k.ground ? 1 : k.umb > 0 ? .8 : .4 * k.st.air) * dt;
     fx = Math.sin(k.yaw); fz = Math.cos(k.yaw); vf = k.vx * fx + k.vz * fz; const rx = -fz, rz = fx; let vl = k.vx * rx + k.vz * rz;
-    const top = (k.bot ? MAXV * k.skill * k.band : MAXV) * k.st.top * (k.boost > 0 ? 1 + .36 * k.st.kick : 1) * (k.birds > 0 && k.bot ? .8 : 1);
+    const rs = T.at(k.s), hill = k.ground ? T.slope(k.s) * (fx * rs.tx + fz * rs.tz) : 0;   // uphill is positive: climbs cost speed, drops give it
+    const top = (k.bot ? MAXV * k.skill * k.band : MAXV) * k.st.top * (k.boost > 0 ? 1 + .36 * k.st.kick : 1) * (k.birds > 0 && k.bot ? .8 : 1) * (1 - clamp(hill, -.32, .32) * .55);
     if (k.ground) {
+      vf -= hill * 13 * dt;
       if (k.spin > 0) vf *= Math.exp(-1.1 * dt); else if (inp.brake) vf += (vf > .5 ? -34 : vf > -9 ? -14 : 0) * dt; else if (inp.gas) vf += vf < top ? Math.min(top - vf, (k.boost > 0 ? 46 : (21 * (1.12 - vf / top) + 3) * k.st.acc) * dt) : (top - vf) * Math.min(1, dt * 1.6); else vf *= Math.exp(-.7 * dt);
       vl *= Math.exp(-(k.shove > 0 ? 1.6 : k.spin > 0 ? 2 : k.drift ? 4.2 : 9 * k.st.grip) * dt); if (Math.abs(k.steer) > .6 && !k.drift && k.boost <= 0) vf *= Math.exp(-(k.bot ? .09 : .2) * dt);
     } else { if (k.umb > 0 && inp.gas && vf < top) vf += 14 * dt; vl *= Math.exp(-(k.umb > 0 ? 2.5 : .3) * dt); }
@@ -93,7 +95,9 @@ const Game = (() => {
     k.vy -= (k.umb > 0 && k.vy < 0 ? 5 : G * k.st.grav) * dt; if (k.umb > 0 && k.vy < -4) k.vy = -4; k.y += k.vy * dt; const was = k.ground;
     if (g.on) {
       if (k.y <= g.y + (was && k.vy < 2 ? .28 : 0)) {
-        if (k.y > g.y - 1.5) { const up = clamp((g.y - k.gy) / dt, -14, 14); if (!was) { if (k.vy < -7) W.burst(k.x, g.y, k.z, 8, 0xe8cdbb, 5, .6, .5); if (k === me && k.air > .3) Sound.play('bump'); k.sq = Math.min(1, -k.vy / 14); k.vy = 0; } else k.vy = k.gyOn ? up : 0; k.y = g.y; k.ground = true; k.gyOn = true; }
+        if (k.y > g.y - 1.5) { const up = clamp((g.y - k.gy) / dt, -14, 14); if (!was) { if (k.vy < -7) W.burst(k.x, g.y, k.z, 8, 0xe8cdbb, 5, .6, .5); if (k === me && k.air > .3) Sound.play('bump'); k.sq = Math.min(1, -k.vy / 14); k.vy = 0; } else k.vy = k.gyOn ? up : 0; k.y = g.y; k.ground = true; k.gyOn = true;
+          // Fast over the brow of a hill: if the road drops away quicker than a kart can fall, it takes off.
+          const sl = T.slope(g.s), al = k.vx * rs.tx + k.vz * rs.tz; if (was && al > 20 && Math.abs(sl) > .02 && T.ramp(g.s) === 0) { const r = sl * al, q = T.at(g.s + al * .34), y = g.y + r * .34 - .5 * G * k.st.grav * .1156; if (y - q.y > .5 && T.secAt(g.s + al * .34) === g.sec) { k.vy = Math.max(r, 0) + 1.2; k.y += .3; k.ground = false; } } }
         else { k.x = ox; k.z = oz; k.vx *= -.25; k.vz *= -.25; k.ground = false; }   // smacked into the side of a building
       } else k.ground = false; k.gy = g.y;
     } else { k.ground = false; k.gyOn = false; }
@@ -104,7 +108,8 @@ const Game = (() => {
     if (k.ground && !g.crane && g.pane < 0 && g.edge > 1.4 && Math.abs(g.lat) < 16) { k.safe = g.s; k.safeLat = clamp(g.lat, -4.5, 4.5); }
     // glass panes
     if (k.ground && g.pane !== k.pane) { k.pane = g.pane; if (g.pane >= 0) emit({ e: 'glass', i: k.i, p: g.pane }); } else if (!k.ground) k.pane = -1;
-    if (k.y < CLOUD - 1) { emit({ e: 'poof', i: k.i }); rescue(k); return; }
+    if (k.y < CLOUD + 16 && k.y < T.splash(k.x, k.z, k.s)[0] && !g.on) { emit({ e: 'poof', i: k.i }); rescue(k); return; }
+    if (!k.ground && k.y < T.floor(k.s) - 24) { rescue(k); return; }        // a long way down: the drone does not wait for the splash
     if (state !== 'race') return;
     // Never leave anyone trapped: if a kart cannot move for a few seconds, the drone fetches it.
     if (k.mode === 'drive' && !k.fin && (k.bot && !inp.brake && inp.gas || !k.bot && (inp.gas || inp.brake))) { k.stuckT = (k.stuckT || 0) + dt; if (k.stuckT > (k.bot ? 3 : 4.5)) { const moved = Math.abs(k.prog - (k.stuckP ?? k.prog - 99)); k.stuckT = 0; k.stuckP = k.prog; if (moved < 8) { rescue(k); if (k === me) toast('Stuck? The drone has you'); return; } } } else { k.stuckT = 0; k.stuckP = k.prog; }
@@ -132,7 +137,7 @@ const Game = (() => {
       if (k.vy < 0 && k.y > q.top + k.vy * dt * 2 - .5) { k.y = q.top; if (q.off) { k.vy = -k.vy * .25; k.vx *= .96; k.vz *= .96; if (!(k.off > 0)) { k.off = 1; if (k === me) { Sound.play('bump'); shake = .3; } } } else k.vy = 7; k.ground = false; hit = true; continue; }   // came down on top
       let pen = R - d; if (d < 1e-4) { const a = q.hx - Math.abs(u), b = q.hz - Math.abs(v); if (a < b) { nu = Math.sign(u) || 1; nv = 0; pen = a + R; } else { nu = 0; nv = Math.sign(v) || 1; pen = b + R; } } else { nu /= d; nv /= d; }
       const nx = nu * c + nv * s, nz = -nu * s + nv * c, vn = k.vx * nx + k.vz * nz; k.x += nx * pen; k.z += nz * pen; hit = true;
-      if (q.mv) { const rv = (k.vx - q.vx) * nx + (k.vz - q.vz) * nz, hit = q.mv === 'train' ? 21 : q.mv === 'cable' ? 13 : 11; k.vx = k.vx * .35 + nx * hit + q.vx * .35; k.vz = k.vz * .35 + nz * hit + q.vz * .35; k.vy = Math.max(k.vy, q.mv === 'train' ? 6 : 3); k.y += .1; k.ground = false; k.spin = .8 * k.st.spin; k.inv = 1.4; k.drift = k.charge = k.boost = 0; k.shove = .5; W.burst(k.x - nx, k.y + 1, k.z - nz, 16, 0xffe27a, 8, .4, .5); if (k === me) { Sound.play('hit'); shake = .7; toast({ train: 'Hit by the train', cable: 'Hit by a cable car', dragon: 'Bumped by the dragon' }[q.mv]); } return true; }
+      if (q.mv) { const rv = (k.vx - q.vx) * nx + (k.vz - q.vz) * nz, hit = q.def?.hit ? q.def.hit : q.mv === 'train' ? 21 : q.mv === 'cable' ? 13 : 11; k.vx = k.vx * .35 + nx * hit + q.vx * .35; k.vz = k.vz * .35 + nz * hit + q.vz * .35; k.vy = Math.max(k.vy, q.mv === 'train' ? 6 : 3); k.y += .1; k.ground = false; k.spin = .8 * k.st.spin; k.inv = 1.4; k.drift = k.charge = k.boost = 0; k.shove = .5; W.burst(k.x - nx, k.y + 1, k.z - nz, 16, 0xffe27a, 8, .4, .5); if (k === me) { Sound.play('hit'); shake = .7; toast(q.def?.say || { train: 'Hit by the train', cable: 'Hit by a cable car', dragon: 'Bumped by the dragon' }[q.mv]); } return true; }
       // Pushing against a long wall gently turns the kart to run along it, so nobody gets pinned nose-first.
       if (q.soft && !q.prop && Math.max(q.hx, q.hz) > 3) { const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw), into = -(fx * nx + fz * nz); if (into > .5 && k.gas) { let al = fx * -nz + fz * nx; if (Math.abs(al) < .25) { const c = T.at(k.s + 16); al = -nz * c.tx + nx * c.tz; } const d = al >= 0 ? 1 : -1; k.yaw += clamp(angd(Math.atan2(-nz * d, nx * d), k.yaw), -1, 1) * dt * 2.6; } }
       if (q.soft) { if (vn < 0) { k.vx -= nx * vn * 1.08; k.vz -= nz * vn * 1.08; if (vn < -6) { W.burst(k.x - nx, k.y + .6, k.z - nz, 4, 0xffd45a, 5, .25, .35); if (k === me) Sound.play('bump'); } } continue; }
@@ -147,7 +152,7 @@ const Game = (() => {
   function brain(k, dt) {
     const v = Math.hypot(k.vx, k.vz), lead = order()[0], hp = me ? me.prog : lead.prog; k.band = k.fin ? .9 : clamp(1 + (hp - k.prog) / 900, .87, 1.06); k.think -= dt;
     if (k.think <= 0) { k.think = 1.2 + Math.random() * 2; k.line = (Math.random() - .5) * 9; if (!k.item) { const bs = T.boxes.filter(b => b.until < clock && T.delta(b.s, k.s) > 8 && T.delta(b.s, k.s) < 60); if (bs.length) k.line = bs[Math.floor(Math.random() * bs.length)].lat; } k.dodge = Math.random() < .72; }
-    const cut = shortcut(k, v); if (cut) { if (k.item === 'grapple' && k.roll <= 0 && fell(k) && k.y < 24) useItem(k); return cut; }
+    const cut = shortcut(k, v); if (cut) { if (k.item === 'grapple' && k.roll <= 0 && fell(k) && k.y < Math.min(k.gy, T.floor(k.s)) - 2.6) useItem(k); return cut; }
     const look = 9 + v * .42, s = k.s + look, sec = T.secAt(s), hw = sec.type === 'bridge' ? 6 : 9; let lat = clamp(k.line, -hw + 2.6, hw - 2.6); for (const b of T.bridges) { const d = T.delta(b.a, k.s); if (d > -26 && d < 26) lat = clamp(lat, -2.6, 2.6); }
     for (const g of T.gaps) { const d = T.delta(g.a, k.s); if (d > -14 && d < 32) lat = clamp(lat, -3, 3); }
     const Gl = T.glass, dg = T.delta(Gl.a, k.s); if (dg < 14 && dg > -20 && (k.dodge || Gl.crack.some(c => c > 1))) lat = k.line > 0 ? 8 : -8;
@@ -156,10 +161,10 @@ const Game = (() => {
     // look out for trains, cable cars and dragons: wait for the train, swerve round the others
     let halt = false; for (const c of T.cross) { const d = T.delta(c.s, k.s); if (d < 2 || d > 46) continue; const eta = d / Math.max(v, 8), P = T.at(c.s); for (const m of c.list) { const f = m.at(race + eta), g = f.off ? null : f; if (!g) continue; const l = (g.x - P.x) * P.rx + (g.z - P.z) * P.rz, al = (g.x - P.x) * P.tx + (g.z - P.z) * P.tz; if (c.kind === 'train') { for (const u of [-.5, 0, .5]) { const e = m.at(race + eta + u); if (!e.off && Math.abs((e.x - P.x) * P.rx + (e.z - P.z) * P.rz) < 15 && d < 34 && d > 7) halt = true; } } else if (Math.abs(l) < 11 && Math.abs(al) < 9 && Math.abs(l - k.lat) < 6) st += clamp((l > 0 ? 1 : -1) * -.55 * (k.nerve || 1), -.8, .8); } }
     const q = T.at(k.s + 5), r = T.at(k.s + 21), cur = Math.abs(angd(Math.atan2(r.tx, r.tz), Math.atan2(q.tx, q.tz))) / 16, vm = 1.95 / Math.max(cur, .01);
-    if (k.item && k.roll <= 0 && state === 'race') { if (fell(k) && k.item === 'grapple') { if (k.y < 24) useItem(k); } else { k.use -= dt; if (k.use <= 0 && k.ground) { const o = karts.some(x => x !== k && Math.hypot(x.x - k.x, x.z - k.z) < 13 && T.delta(x.s, k.s) > 0); if (k.item !== 'blower' || o || k.use < -6) { if (k.item !== 'umbrella' || (cur < .015 && T.gaps.every(g => { const d = T.delta(g.a, k.s); return d < -15 || d > 75; }))) useItem(k); if (k.item) k.use = 2; } } } }
+    if (k.item && k.roll <= 0 && state === 'race') { if (fell(k) && k.item === 'grapple') { if (k.y < Math.min(k.gy, T.floor(k.s)) - 2.6) useItem(k); } else { k.use -= dt; if (k.use <= 0 && k.ground) { const o = karts.some(x => x !== k && Math.hypot(x.x - k.x, x.z - k.z) < 13 && T.delta(x.s, k.s) > 0); if (k.item !== 'blower' || o || k.use < -6) { if (k.item !== 'umbrella' || (cur < .015 && T.gaps.every(g => { const d = T.delta(g.a, k.s); return d < -15 || d > 75; }))) useItem(k); if (k.item) k.use = 2; } } } }
     return { steer: st, gas: !halt && v < vm ? 1 : 0, brake: (halt && v > 3) || v > vm + 4 ? 1 : 0, drift: 0 };
   }
-  // Daring bots try the crane. They decide once a lap, as they land on the helipad roof, and carry on normally if they miss it.
+  // Daring bots try the crane. They decide once a lap, as they pass its entrance, and carry on normally if they miss it.
   function shortcut(k, v) {
     const C = T.crane, d = T.delta(C.s, k.s), al = (k.x - C.A.x) * C.dx + (k.z - C.A.z) * C.dz;
     if (!k.cut) { if (d < 2 && d > -10 && k.cutLap !== k.lapSeen) { k.cutLap = k.lapSeen; k.cut = Math.random() < (k.dare || 0); k.cutOff = (Math.random() - .5) * 3; } if (!k.cut) return null; }
@@ -219,7 +224,7 @@ const Game = (() => {
       const jump = !cam.init || Math.hypot(x - cam.kx, z - cam.kz) > 6; cam.kx = x; cam.kz = z; if (jump) { cam.init = true; cam.yaw = k.ryaw; cam.y = y + 3.5; cam.bk = 7.6; cam.fb = 0; }
       cam.yaw += angd(k.ryaw - k.drift * .1, cam.yaw) * (1 - Math.exp(-9 * dt)); cam.bk += (7.4 + (k.boost > 0 ? 1.2 : 0) - cam.bk) * (1 - Math.exp(-5 * dt)); cam.y += (y + 3.5 - cam.y) * (1 - Math.exp(-14 * dt)); cam.fb += ((fall ? 1 : 0) - cam.fb) * (1 - Math.exp(-(fall ? 7 : 12) * dt));
       const yaw = cam.yaw + (state === 'done' || k.fin ? Math.sin(clock * .3) * 1.8 + 2 : 0), sx = Math.sin(yaw) * look, sz = Math.cos(yaw) * look, e = cam.fb, p = T.at(k.s), sg = Math.abs(k.lat) > 5 ? Math.sign(k.lat) * 5 : 0; shake = Math.max(0, shake - dt * 1.4); const q = shake * shake * 2, j = () => (Math.random() - .5) * q;
-      const mx3 = (a, b) => a + (b - a) * e; c.position.set(mx3(x - sx * cam.bk, x + p.rx * sg - p.tx * 1.5) + j(), mx3(cam.y, k.gy + 9) + j(), mx3(z - sz * cam.bk, z + p.rz * sg - p.tz * 1.5) + j()); c.lookAt(mx3(x + sx * 4, x), y + 1.5, mx3(z + sz * 4, z));
+      const mx3 = (a, b) => a + (b - a) * e; c.position.set(mx3(x - sx * cam.bk, x + p.rx * sg - p.tx * 1.5) + j(), mx3(cam.y - (cam.sl || 0) * 2.2, k.gy + 9) + j(), mx3(z - sz * cam.bk, z + p.rz * sg - p.tz * 1.5) + j()); cam.sl = (cam.sl || 0) + ((k.ground ? T.slope(k.s) * look : 0) - (cam.sl || 0)) * (1 - Math.exp(-5 * dt)); c.lookAt(mx3(x + sx * 4, x), y + 1.5 + cam.sl * 4.5 * (1 - e), mx3(z + sz * 4, z));
       const f = 66 + (k.boost > 0 ? 12 : 0) + Math.hypot(k.vx, k.vz) * .16 + (c.aspect < 1 ? 14 : 0); cam.f += (f - cam.f) * Math.min(1, dt * 5); focus = k.v.g.position; }
     else { if (!pv) preview(); const sh = T.def.show, P = W.stage.position, gar = !$('garage').hidden, wide = c.aspect >= 1, a = sh.cam + Math.sin(clock * .13) * .14, q = (gar ? 8 : 9.6) + (wide ? 0 : 4), cx = P.x + Math.sin(a) * q, cz = P.z + Math.cos(a) * q, fx = P.x - cx, fz = P.z - cz, l = Math.hypot(fx, fz), off = wide ? (gar ? 3.2 : .7) : 0, up = wide ? (gar ? 1 : 2.35) : (gar ? -2.6 : -.6);
       pv.g.rotation.y = sh.cam - .7 + clock * .35; for (const w of pv.w) w.userData.i.rotation.x += dt * 2; c.position.set(cx, P.y + sh.lift, cz); c.lookAt(P.x + fz / l * off, P.y + up, P.z - fx / l * off); cam.f = wide ? 56 : 66; focus = P; }
