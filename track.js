@@ -20,7 +20,7 @@ function makeTrack(def) {
     const ar = r.poly.reduce((s, p, i) => { const q = r.poly[(i + 1) % r.poly.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0), f = Math.sign(ar);
     r.pl = r.poly.map((p, i) => { const q = r.poly[(i + 1) % r.poly.length], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz), nx = -dz / l * f, nz = dx / l * f; return [nx, nz, nx * p[0] + nz * p[1]]; }); return r;
   });
-  function edge(r, x, z) { if (r.path) { const n = nearest(x, z); return Math.min(n.lat + r.l, r.r - n.lat, delta(n.s, r.a), delta(r.b, n.s)); } if (r.round) return r.round[2] - Math.hypot(x - r.x, z - r.z); let e = 1e9; for (const [a, b, c] of r.pl) { const d = a * x + b * z - c; if (d < e) e = d; } return e; }   // metres inside the roof edge; negative is outside
+  function edge(r, x, z) { if (r.path) { const n = nearest(x, z); return Math.min(n.lat + r.l + wid(n.s, -1), r.r + wid(n.s, 1) - n.lat, delta(n.s, r.a), delta(r.b, n.s)); } if (r.round) return r.round[2] - Math.hypot(x - r.x, z - r.z); let e = 1e9; for (const [a, b, c] of r.pl) { const d = a * x + b * z - c; if (d < e) e = d; } return e; }   // metres inside the roof edge; negative is outside
   const roofAt = (x, z) => { for (let i = 0; i < roofs.length; i++) { const b = roofs[i].bb; if (x >= b[0] && x <= b[1] && z >= b[2] && z <= b[3] && edge(roofs[i], x, z) >= 0) return i; } return -1; };
 
   // Racing line: straight runs with rounded corners [x, z, radius]
@@ -41,8 +41,15 @@ function makeTrack(def) {
   const mid = s => { s = wrap(s); const f = s / L * N, i = Math.floor(f) % N, k = f - Math.floor(f), a = P[i], b = P[(i + 1) % N]; return [a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k]; };
 
   const near0 = (x, z) => nearest(x, z).s;
+  // Wide stretches: wide: [{ at: [[leg, t], [leg, t]], l: metres, r: metres }]. The road grows by that much and everything beside it moves out too.
+  const WD = (def.wide || []).map(q => { const a = near0(...pt(...q.at[0])), b = near0(...pt(...q.at[1])); return { a, len: wrap(b - a), l: q.l || 0, r: q.r || 0, ease: q.ease || 14 }; });
+  let ends = [];                                             // jumps and bridges keep their width, so the road narrows again before them
+  const sm = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+  const wid = (s, side) => { let w = 0; for (const q of WD) { const d = wrap(s - q.a); if (d < q.len) w = Math.max(w, (side < 0 ? q.l : q.r) * sm(Math.min(d, q.len - d) / q.ease)); } if (w) for (const e of ends) { const d = wrap(s - e[0]); w *= d < e[1] ? 0 : sm(Math.min(d - e[1], L - d) / 14); } return w; };
+  const warp = (s, lat) => WD.length && Math.abs(lat) > 6.4 ? lat + Math.sign(lat) * wid(s, lat) * Math.min(1, (Math.abs(lat) - 6.4) / .5) : lat;
+  { const P2 = roofs.filter(r => r.path); for (const r of P2) { const a = near0(...pt(...r.path[0])), b = near0(...pt(...r.path[1])); ends.push([wrap(a - 16), 16], [b, 16]); } }
   for (const r of roofs) if (r.path) {
-    r.a = near0(...pt(...r.path[0])); r.b = near0(...pt(...r.path[1])); r.len = wrap(r.b - r.a); const side = lat => { const o = [], n = Math.max(2, Math.round(r.len / 2)); for (let i = 0; i <= n; i++) { const s = r.a + r.len * i / n, [x, z] = mid(s), [u, v] = mid(s + .3), h = Math.hypot(u - x, v - z); o.push([x - (v - z) / h * lat, z + (u - x) / h * lat]); } return o; };
+    r.a = near0(...pt(...r.path[0])); r.b = near0(...pt(...r.path[1])); r.len = wrap(r.b - r.a); const side = lat => { const o = [], n = Math.max(2, Math.round(r.len / 2)); for (let i = 0; i <= n; i++) { const s = r.a + r.len * i / n, [x, z] = mid(s), [u, v] = mid(s + .3), h = Math.hypot(u - x, v - z); const la = warp(s, lat); o.push([x - (v - z) / h * la, z + (u - x) / h * la]); } return o; };
     const A = side(-r.l), B = side(r.r); r.poly = [...B, ...[...A].reverse()]; finish(r); r.chunks = []; for (let i = 0; i < A.length - 1; i += 8) { const c = [...A.slice(i, i + 9), ...B.slice(i, i + 9)], x = c.map(p => p[0]), z = c.map(p => p[1]); r.chunks.push([Math.min(...x), Math.max(...x), Math.min(...z), Math.max(...z)]); }
     const K = (r.prof || [[0, r.h]]).map(([d, h]) => [d < 0 ? r.len + d : Math.min(d, r.len), h]).sort((a, b) => a[0] - b[0]), w = r.soft ?? 5; if (K[0][0] > 0) K.unshift([0, K[0][1]]); if (K[K.length - 1][0] < r.len) K.push([r.len, K[K.length - 1][1]]);
     const lin = d => { d = Math.max(0, Math.min(r.len, d)); let i = 1; while (i < K.length - 1 && d > K[i][0]) i++; const a = K[i - 1], b = K[i]; return a[1] + (b[1] - a[1]) * (b[0] - a[0] ? (d - a[0]) / (b[0] - a[0]) : 1); };
@@ -54,6 +61,7 @@ function makeTrack(def) {
   const S = []; { let cur = null, start = 0; while (roofAt(...mid(start)) === 0) start -= .05; start += .05; let s = start;
     for (; s < start + L; s += .05) { const r = roofAt(...mid(s)); if (!cur || r !== cur.r) { if (cur) cur.b = s; cur = { r, a: s }; S.push(cur); } } cur.b = start + L; }
   S.forEach((q, i) => { const pr = S[(i + S.length - 1) % S.length], nx = S[(i + 1) % S.length]; if (q.r >= 0) { q.type = 'roof'; const r = roofs[q.r]; q.path = r.path ? r : null; q.y0 = r.path ? r.yAt(r.a) : r.h; q.y1 = r.path ? r.yAt(r.b) : r.h; } else { const o = roofs[pr.r]; q.type = o.next; q.deck = o.deck; q.y0 = o.path ? o.yAt(o.b) : o.h; const e = roofs[nx.r]; q.y1 = e.path ? e.yAt(e.a) : e.h; } q.hw = q.type === 'bridge' ? roofs[pr.r].hw || 6.4 : q.type === 'roof' ? 9 : 0; });
+  ends = S.filter(q => q.type !== 'roof').map(q => [wrap(q.a), q.b - q.a]);
   const gaps = S.filter(q => q.type === 'gap'), bridges = S.filter(q => q.type === 'bridge');
   const secAt = s => { s = wrap(s); for (const q of S) if ((s >= q.a && s < q.b) || (s - L >= q.a && s - L < q.b)) return q; return S[0]; };
   const local = (q, s) => { s = wrap(s); return s >= q.a && s <= q.b ? s : s - L; };
@@ -65,7 +73,7 @@ function makeTrack(def) {
   }
   const floor = s => { const q = secAt(s); return q.path ? q.path.yAt(s) : Math.min(q.y0, q.y1); };
   const slope = s => { const q = secAt(s); return q.path ? (q.path.yAt(s + .6) - q.path.yAt(s - .6)) / 1.2 : q.type === 'bridge' ? (q.y1 - q.y0) / (q.b - q.a) : 0; };   // rise per metre along the road
-  function pos(s, lat) { const p = at(s); return { x: p.x + p.rx * lat, y: p.y, z: p.z + p.rz * lat, yaw: Math.atan2(p.tx, p.tz) }; }
+  function pos(s, lat) { const p = at(s); lat = warp(s, lat); return { x: p.x + p.rx * lat, y: p.y, z: p.z + p.rz * lat, yaw: Math.atan2(p.tx, p.tz) }; }
   function nearest(x, z) { if (x !== nx0 || z !== nz0) { n0 = near1(x, z); nx0 = x; nz0 = z; } return { s: n0.s, lat: n0.lat }; }
   function near1(x, z) {
     let bi = 0, bd = 1e9; for (let i = 0; i < N; i += 5) { const p = P[i], d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; bi = i; } }
@@ -96,7 +104,10 @@ function makeTrack(def) {
   const splash = (x, z, s) => { const sec = secAt(s); if (sec.type === 'gap') return def.pits?.[gaps.indexOf(sec)] || [CLOUD - 1, 1]; if (H.pit) { const dx = x - A.x, dz = z - A.z, al = dx * crane.dx + dz * crane.dz; if (al > 0 && al < crane.len && Math.abs(dz * crane.dx - dx * crane.dz) < 18 && roofAt(x, z) < 0) return H.pit; } return [CLOUD - 1, 1]; };
   const safe = s => { for (const g of gaps) { const d = delta(g.a, s); if (d > g.a - g.b && d < 30) { const q = S[(S.indexOf(g) + S.length - 1) % S.length]; return wrap(g.a - Math.min(30, g.a - q.a - 4)); } } return wrap(s); };   // run-up before a jump
   const boxes = []; def.boxes.forEach(q => { const s = where(q); for (let j = 0; j < 4; j++) boxes.push({ s, lat: (j - 1.5) * 4.2, until: 0 }); });
-  const pads = gaps.map((g, i) => ({ s: g.a - 14, lat: def.padLat?.[i] || 0 }));
+  // Speed pads: before a jump, but only where the road stays straight afterwards. Any that would throw you into a bend move to a straight instead.
+  const bend = (s, a, b) => { const o = at(s + a); let m = 0; for (let d = a; d <= b; d += 4) { const c = at(s + d); m = Math.max(m, Math.acos(Math.max(-1, Math.min(1, c.tx * o.tx + c.tz * o.tz)))); } return m; };
+  const pads = gaps.map((g, i) => ({ s: g.a - 14, lat: def.padLat?.[i] || 0 })).filter(q => bend(q.s, -14, 58) < .3 && !(delta(ga, q.s) > 0 && delta(ga, q.s) < 66)), spare = gaps.length - pads.length;
+  for (let k = 0; k < spare; k++) { let best = null, bs = .22; for (let s = 0; s < L; s += 3) { const q = secAt(s); if (q.type !== 'roof' || delta(q.b, s) < 16 || delta(s, q.a) < 8 || slope(s) < -.12 || pads.some(o => Math.abs(delta(o.s, s)) < 60) || boxes.some(o => Math.abs(delta(o.s, s)) < 9) || (delta(ga, s) > -36 && delta(ga, s) < 66) || Math.abs(s < L / 2 ? s : s - L) < 24) continue; const b = bend(s, -10, 72); if (b < bs) { bs = b; best = s; } } if (best == null) break; pads.push({ s: best, lat: 0 }); }
 
   // Moving hazards. Each is a solid whose place depends only on the race clock, so every player sees the same thing.
   const solids = [], movers = [], cross = [], T0 = { at, pos, sOf, pt, L, delta, wrap, slope };
@@ -111,5 +122,5 @@ function makeTrack(def) {
   }
   const move = t => { for (const q of movers) { const p = q.at(t), n = q.at(t + .03); q.vx = p.off || n.off ? 0 : (n.x - p.x) / .03; q.vz = p.off || n.off ? 0 : (n.z - p.z) / .03; q.x = p.x; q.z = p.z; q.yaw = p.yaw; if (p.y != null) { q.h = p.y; q.top = p.y + q.high; } q.y0 = p.off ? 1e9 : q.h - 1; } };
   move(0);
-  return { def, splash, hAt, slope, ramp, roofs, edge, roofAt, corners, solids, movers, cross, move, leg, pt, L, N, P, S, gaps, bridges, RAMP, RW, wrap, delta, secAt, at, floor, pos, nearest, ground, safe, crane, glass, boxes, pads, sOf };
+  return { def, warp, wid, bend, splash, hAt, slope, ramp, roofs, edge, roofAt, corners, solids, movers, cross, move, leg, pt, L, N, P, S, gaps, bridges, RAMP, RW, wrap, delta, secAt, at, floor, pos, nearest, ground, safe, crane, glass, boxes, pads, sOf };
 }
