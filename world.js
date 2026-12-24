@@ -240,7 +240,7 @@ function makeWorld(T) {
 
   // ---------- the rest of the city ----------
   const CT = def.city, cx0 = (Math.min(...T.roofs.map(r => r.bb[0])) + Math.max(...T.roofs.map(r => r.bb[1]))) / 2, cz0 = (Math.min(...T.roofs.map(r => r.bb[2])) + Math.max(...T.roofs.map(r => r.bb[3]))) / 2;
-  const ADS = ['BEAN THERE|COFFEE', 'PIGEON POST|WE TRY', 'HANG ON|GRIP GLOVES', 'SLICE OF LIFE|PIZZA', 'NO DIVING', 'DRONE RESCUE|24 HOURS', 'SUNSET|RADIO 88', 'BIG DAVE|LADDERS'], adC = [['#ff5a3c', '#fff1d0'], ['#ffc93c', '#3a2a3c'], ['#2b8f93', '#fff1d0'], ['#fff1d0', '#d1423a']];
+  const ADS = ['BEAN THERE|COFFEE', 'PIGEON POST|WE TRY', 'HANG ON|GRIP GLOVES', 'SLICE OF LIFE|PIZZA', 'NO DIVING', 'DRONE RESCUE|24 HOURS', 'CITY|RADIO 88', 'BIG DAVE|LADDERS'], adC = [['#ff5a3c', '#fff1d0'], ['#ffc93c', '#3a2a3c'], ['#2b8f93', '#fff1d0'], ['#fff1d0', '#d1423a']];
   const TINT = [[1, 1, 1], [1, .9, .84], [.86, .92, 1], [1, .97, .8], [.92, .82, .95], [.82, .95, .9], [1, .84, .88], [.8, .78, .84]], solid = (x, z, w, d, h) => T.solids.push({ x, z, y0: 0, top: h, yaw: 0, hx: w / 2, hz: d / 2, r: Math.hypot(w, d) / 2, off: 1 });
   const taken = T.roofs.flatMap(r => r.chunks || [r.bb]).map(b => b.map((v, i) => v + (i % 2 ? 8 : -8))); let ads = 0; const names = def.styles, once = [...CT.once];
   function rim(p, h, m) { const q = orient(p); q.forEach((a, i) => wallSeg(a, q[(i + 1) % q.length], h, .9, m, .5)); }

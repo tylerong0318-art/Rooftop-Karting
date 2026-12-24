@@ -1,7 +1,7 @@
 // Online play. One player hosts, everyone else connects straight to them (WebRTC through PeerJS). No accounts, no game server.
 const Net = (() => {
-  const PRE = 'citykartrush3-', PUB = 6, MAX = 6, ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  let peer = null, mode = 'off', conns = [], up = null, players = [], me = 0, code = '', pub = false, timer = null, left = 0, token = 0, profile = {}, map = 'sunset', vote = null, locked = false, ready = null;
+  const PRE = 'citykartrush4-', PUB = 6, MAX = 6, ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let peer = null, mode = 'off', conns = [], up = null, players = [], me = 0, code = '', pub = false, timer = null, left = 0, token = 0, profile = {}, map = 'tokyo', vote = null, locked = false, ready = null;
   const blocked = () => /(^|\.)(claude\.ai|claudeusercontent\.com|claude\.com|anthropic\.com)$/.test(location.hostname) || typeof RTCPeerConnection === 'undefined';
   const lib = () => window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = window.RK_PEERJS || 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = ok; s.onerror = () => no(Error('Could not reach the online service. Check your connection.')); document.head.append(s); });
   const clean = s => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 12) || 'Racer';
@@ -62,7 +62,7 @@ const Net = (() => {
       c.on('open', () => send(c, { t: 'hi', name: profile.name, ci: profile.ci, build: profile.build }));
       c.on('data', m => { if (!m || my !== token) return;
         if (m.t === 'no') return fail(String(m.why)); if (m.t === 'bye') return gone();
-        if (m.t === 'lobby') { players = m.players; me = m.you; code = m.code; pub = m.pub; left = m.left; map = Maps.ok(m.map) ? m.map : 'sunset'; vote = m.vote || null; if (!done) { done = true; clearTimeout(t); peer.off('error', onE); up = c; mode = 'guest'; ok(); } Game.onLobby(); }
+        if (m.t === 'lobby') { players = m.players; me = m.you; code = m.code; pub = m.pub; left = m.left; map = Maps.ok(m.map) ? m.map : 'tokyo'; vote = m.vote || null; if (!done) { done = true; clearTimeout(t); peer.off('error', onE); up = c; mode = 'guest'; ok(); } Game.onLobby(); }
         else if (m.t === 'load') Game.load(m.map, () => my === token && send(up, { t: 'ready' }));
         else if (m.t === 'go') { players = m.players; me = m.you; vote = null; Game.start(m.players, m.you, m.map); }
         else if (m.t === 'all') m.k.forEach(Game.onState); else if (m.t === 'ev') Game.onEvent(m.v); else if (m.t === 'end') Game.onEnd(m.r); });
@@ -70,7 +70,7 @@ const Net = (() => {
   }
   const guard = my => { if (my !== token) throw Error('cancelled'); };
   async function create(pr) { leave(); const my = token; profile = { name: clean(pr.name), ci: pr.ci, build: Parts.clean(pr.build) }; await lib(); guard(my);
-    for (let k = 0; k < 4; k++) { code = Array.from({ length: 4 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join(''); try { const p = await open(PRE + code); if (my !== token) { p.destroy(); guard(my); } pub = false; map = Maps.ok(pr.map) ? pr.map : 'sunset'; beHost(p); Game.onLobby(); return; } catch (e) { if (e.type !== 'unavailable-id') throw e; } } throw Error('Could not make a room. Try again.'); }
+    for (let k = 0; k < 4; k++) { code = Array.from({ length: 4 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join(''); try { const p = await open(PRE + code); if (my !== token) { p.destroy(); guard(my); } pub = false; map = Maps.ok(pr.map) ? pr.map : 'tokyo'; beHost(p); Game.onLobby(); return; } catch (e) { if (e.type !== 'unavailable-id') throw e; } } throw Error('Could not make a room. Try again.'); }
   async function joinCode(pr, cd) { leave(); const my = token; profile = { name: clean(pr.name), ci: pr.ci, build: Parts.clean(pr.build) }; await lib(); guard(my); const p = await open(); if (my !== token) { p.destroy(); guard(my); } peer = p; try { await join(PRE + cd.toUpperCase(), 12000); } catch (e) { if (my === token) leave(); throw e; } }
   async function quick(pr) { leave(); const my = token; profile = { name: clean(pr.name), ci: pr.ci, build: Parts.clean(pr.build) }; await lib(); guard(my); const p = await open(); if (my !== token) { p.destroy(); guard(my); } peer = p;
     const free = []; for (let i = 1; i <= PUB; i++) { try { await join(PRE + 'public-' + i, 6000); return; } catch (e) { guard(my); if (/No room/.test(e.message)) { free.push(i); if (free.length > 1) break; } } }
